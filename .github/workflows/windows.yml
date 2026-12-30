@@ -4,6 +4,7 @@ on:
   pull_request:
   push:
     branches: [main]
+    tags: ['v*']
   workflow_dispatch:
 
 permissions:
@@ -70,18 +71,40 @@ jobs:
           $setup = Start-Process installers\comparator.exe -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/CURRENTUSER", "/DIR=$dir" -Wait -PassThru
           if ($setup.ExitCode -ne 0) { throw "Kurulum $($setup.ExitCode) koduyla bitti" }
           Get-ChildItem $dir | Format-Table Name, Length
-          $a = (Resolve-Path samples\ornek_biz.txt).Path
-          $b = (Resolve-Path samples\ornek_karsi.csv).Path
-          $app = Start-Process "$dir\comparatorr.exe" -ArgumentList "`"$a`"", "`"$b`"" -PassThru
-          Start-Sleep -Seconds 15
-          if ($app.HasExited) { throw "Uygulama $($app.ExitCode) koduyla kapandı" }
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-          $screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
-          $bmp = New-Object System.Drawing.Bitmap $screen.Width, $screen.Height
-          [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen(0, 0, 0, 0, $bmp.Size)
-          $bmp.Save("$pwd\windows-ekran.png")
-          Stop-Process $app
-          if ((Get-Item windows-ekran.png).Length -lt 15000) { throw "Pencere boş görünüyor" }
+
+          # Uygulamayı açar, ekranı çeker, pembe suretin kapladığı nokta sayısını verir.
+          function Show-App([string[]]$files, [string]$png) {
+            $start = @{ FilePath = "$dir\comparatorr.exe"; PassThru = $true }
+            if ($files) { $start.ArgumentList = $files | ForEach-Object { "`"$_`"" } }
+            $app = Start-Process @start
+            Start-Sleep -Seconds 15
+            if ($app.HasExited) { throw "Uygulama $($app.ExitCode) koduyla kapandı" }
+            $screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $bmp = New-Object System.Drawing.Bitmap $screen.Width, $screen.Height
+            [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen(0, 0, 0, 0, $bmp.Size)
+            $bmp.Save("$pwd\$png")
+            Stop-Process $app
+            $app.WaitForExit()
+            $seen = @{ mavi = 0; pembe = 0 }
+            for ($x = 0; $x -lt $bmp.Width; $x += 4) {
+              for ($y = 0; $y -lt $bmp.Height; $y += 4) {
+                switch ($bmp.GetPixel($x, $y).Name) {
+                  "ff1a2bc3" { $seen.mavi++ }
+                  "ffffe3ea" { $seen.pembe++ }
+                }
+              }
+            }
+            Write-Host "::notice title=${png}::$($bmp.Width)x$($bmp.Height), mavi $($seen.mavi), pembe $($seen.pembe)"
+            if ($seen.mavi -eq 0) { throw "Arayüz çizilmemiş: $png" }
+            return $seen.pembe
+          }
+
+          $first = Show-App @() "windows-ekran-1.png"
+          $files = "samples\ornek_biz.txt", "samples\ornek_karsi.csv" | ForEach-Object { (Resolve-Path $_).Path }
+          $result = Show-App $files "windows-ekran-2.png"
+          # Sonuç ekranında karşı tarafın sütunu pembe alanı en az bir buçuk katına çıkarır.
+          if ($result -lt 1.5 * $first) { throw "Örnek ekstreler sonuç ekranına ulaşmadı" }
 
       - uses: actions/upload-artifact@v4
         with:
@@ -92,5 +115,22 @@ jobs:
         if: always()
         with:
           name: windows-ekran
-          path: windows-ekran.png
+          path: windows-ekran-*.png
           if-no-files-found: ignore
+
+  yayin:
+    # Yalnızca v1.0.0 gibi bir etiket gönderilince çalışır.
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [test, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: comparatorr-kurulum
+      - run: |
+          gh release create "$GITHUB_REF_NAME" comparator.exe --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "comparatorr ${GITHUB_REF_NAME#v}" --generate-notes

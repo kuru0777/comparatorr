@@ -9,7 +9,7 @@ uygulaması. Belgeler bilgisayarından çıkmaz.
 
 ## Kurulum
 
-[Kurulum dosyasını indir](https://github.com/kuru0777/comparatorr/raw/main/installers/comparator.exe) ve çalıştır.
+[Kurulum dosyasını indir](https://github.com/kuru0777/comparatorr/releases/latest/download/comparator.exe) ve çalıştır.
 Windows 10 ya da 11, 64 bit. Yönetici parolası yoksa "yalnızca benim için kur" seçilebilir. Kurulum dosyası dijital
 imzalı olmadığı için Windows "bilinmeyen yayımcı" uyarısı verebilir.
 
@@ -82,6 +82,7 @@ iscc installers\desktop_inno_script.iss
 
 Her PR'da `.github/workflows/windows.yml` testleri çalıştırır, Windows kurulum dosyasını derler, kurup açar ve
 ekran görüntüsünü alır. Kurulum dosyası çalışmanın çıktılarından indirilebilir.
+`v1.0.0` gibi bir etiket gönderilince aynı dosya sürüm olarak yayımlanır.
 
 ```
 lib/reconciliation/   mutabakat motoru, arayüzden bağımsız

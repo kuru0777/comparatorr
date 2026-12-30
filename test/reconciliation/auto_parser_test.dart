@@ -148,6 +148,18 @@ void main() {
     });
   });
 
+  test('banka dökümü: saat sütunu, işaretli tutar, tek boşluk', () {
+    final (_, entries) = auto([
+      'DENEME BANKASI HESAP HAREKETLERİ',
+      'Tarih Açıklama Tutar Bakiye',
+      '01/03/2026 14:22 Gelen havale HV0001 25.447,52 25.447,52',
+      '03/03/2026 09:05 Kira ödemesi -5.000,00 20.447,52',
+    ]);
+    expect(entries.map((e) => e.netAmount), [2544752, -500000]);
+    expect(entries.map((e) => e.description), ['Gelen havale HV0001', 'Kira ödemesi']);
+    expect(entries.last.balance, 2044752);
+  });
+
   test('okunamayan tarihli satırlar sayılır', () {
     final pages = [
       page([
