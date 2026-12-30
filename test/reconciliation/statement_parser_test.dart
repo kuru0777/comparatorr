@@ -1,6 +1,6 @@
 import 'package:comparatorr/reconciliation/models/ledger_entry.dart';
 import 'package:comparatorr/reconciliation/parsing/statement_parser.dart';
-import 'package:test/test.dart';
+import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   final parser = TemplateStatementParser(StatementTemplate.genericTr);

@@ -5,14 +5,6 @@ import 'statement_parser.dart';
 class StatementTemplates {
   StatementTemplates._();
 
-  static final List<RegExp> _commonSkips = [
-    RegExp(r'^\s*(tarih|belge|fiş|açıklama|borç|alacak|bakiye|evrak)',
-        caseSensitive: false),
-    RegExp(r'^\s*(devir|devreden|önceki dönem|toplam|genel toplam|ara toplam|sayfa|rapor)',
-        caseSensitive: false),
-    RegExp(r'^\s*[-=_*]{3,}\s*$'),
-  ];
-
   /// `Tarih  BelgeNo  Açıklama  Borç  Alacak  [Bakiye]`
   static final StatementTemplate withDocumentNo = StatementTemplate.genericTr;
 
@@ -24,10 +16,9 @@ class StatementTemplates {
       r'\s+(?<description>.*?)'
       r'\s+(?<debit>[\d.,]+|-)'
       r'\s+(?<credit>[\d.,]+|-)'
-      r'(?:\s+(?<balance>-?[\d.,]+(?:\s?[BA])?))?'
+      r'(?:\s+(?<balance>-?[\d.,]+(?:\s?\(?[BA]\)?)?))?'
       r'\s*$',
     ),
-    skipPatterns: _commonSkips,
   );
 
   /// `Tarih  Açıklama  BelgeNo  Borç  Alacak  [Bakiye]`
@@ -40,10 +31,9 @@ class StatementTemplates {
       r'\s+(?<docNo>[A-Za-z]{1,4}[-/]?\d{2,})'
       r'\s+(?<debit>[\d.,]+|-)'
       r'\s+(?<credit>[\d.,]+|-)'
-      r'(?:\s+(?<balance>-?[\d.,]+(?:\s?[BA])?))?'
+      r'(?:\s+(?<balance>-?[\d.,]+(?:\s?\(?[BA]\)?)?))?'
       r'\s*$',
     ),
-    skipPatterns: _commonSkips,
   );
 
   /// `Tarih  BelgeNo  Açıklama  Tutar  B/A` — tek tutar sütunu ve yön harfi
@@ -55,16 +45,17 @@ class StatementTemplates {
       r'\s+(?<description>.*?)'
       r'\s+(?<amount>[\d.,]+)'
       r'\s+(?<direction>[BA])'
-      r'(?:\s+(?<balance>-?[\d.,]+(?:\s?[BA])?))?'
+      r'(?:\s+(?<balance>-?[\d.,]+(?:\s?\(?[BA]\)?)?))?'
       r'\s*$',
     ),
-    skipPatterns: _commonSkips,
   );
 
+  /// Özel düzenler genel düzenden önce gelir: genel desen onların satırlarını
+  /// da kabul eder ve eşit puanda ilk sıradaki kazanır.
   static final List<StatementTemplate> all = [
-    withDocumentNo,
     documentNoAfterDescription,
-    withoutDocumentNo,
+    withDocumentNo,
     singleAmountWithDirection,
+    withoutDocumentNo,
   ];
 }

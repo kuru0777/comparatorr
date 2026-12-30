@@ -1,3 +1,5 @@
+import '../parsing/turkish.dart';
+
 /// Bir cari hesap ekstresindeki tek bir hareket satırı.
 ///
 /// Ekstrenin hangi taraftan geldiği ([side]) ve kaynağı ([source]) ile birlikte
@@ -24,6 +26,10 @@ class LedgerEntry {
   /// Satırdaki bakiye sütunu, kuruş cinsinden. Ekstrede yoksa null.
   final int? balance;
 
+  /// Dönem başı devir satırı. Tarihi olmayabilir; yalnızca karşı tarafın
+  /// devriyle eşleştirilir ve bakiye farkına katılır.
+  final bool isOpening;
+
   /// Kaynak bilgisi: sayfa numarası, ham satır ve OCR güven puanı.
   final EntrySource source;
 
@@ -36,12 +42,11 @@ class LedgerEntry {
     this.debit = 0,
     this.credit = 0,
     this.balance,
+    this.isOpening = false,
     this.source = const EntrySource(),
   });
 
-  /// Net tutar: borç pozitif, alacak negatif. Eşleştirmede A tarafındaki
-  /// borç, B tarafındaki alacağa karşılık geldiği için [signedAmountFor]
-  /// kullanılarak karşılaştırılır.
+  /// Net tutar: borç pozitif, alacak negatif.
   int get netAmount => debit - credit;
 
   /// Mutlak tutar. Eşleştirme kurallarının çoğu bu değeri kullanır.
@@ -52,7 +57,7 @@ class LedgerEntry {
   String? get normalizedDocumentNo {
     final raw = documentNo;
     if (raw == null) return null;
-    final cleaned = raw.toUpperCase().replaceAll(RegExp(r'[\s\-_/\.]'), '');
+    final cleaned = foldTr(raw).toUpperCase().replaceAll(RegExp(r'[\s\-_/.]'), '');
     if (cleaned.isEmpty) return null;
     // Sadece rakam ise baştaki sıfırları at.
     if (RegExp(r'^\d+$').hasMatch(cleaned)) {
@@ -70,6 +75,7 @@ class LedgerEntry {
     int? debit,
     int? credit,
     int? balance,
+    bool? isOpening,
     EntrySource? source,
   }) {
     return LedgerEntry(
@@ -81,9 +87,24 @@ class LedgerEntry {
       debit: debit ?? this.debit,
       credit: credit ?? this.credit,
       balance: balance ?? this.balance,
+      isOpening: isOpening ?? this.isOpening,
       source: source ?? this.source,
     );
   }
+
+  /// Aynı kaydı karşı tarafın gözünden yazar: borç ile alacak yer değişir.
+  LedgerEntry mirrored() => LedgerEntry(
+        side: side,
+        index: index,
+        date: date,
+        documentNo: documentNo,
+        description: description,
+        debit: credit,
+        credit: debit,
+        balance: balance == null ? null : -balance!,
+        isOpening: isOpening,
+        source: source,
+      );
 
   @override
   String toString() =>

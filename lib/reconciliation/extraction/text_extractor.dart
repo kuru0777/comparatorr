@@ -1,12 +1,17 @@
-import '../parsing/statement_parser.dart';
+import '../models/page_text.dart';
 
 /// Bir belgeyi sayfa sayfa metne çeviren arayüz.
 ///
-/// Uygulamalar dosyanın tamamını belleğe yüklemek yerine sayfa başına
-/// çalışmalı ve sonucu [Stream] olarak vermelidir; böylece yüzlerce sayfalık
-/// ekstrelerde ilerleme gösterilebilir ve UI kilitlenmez.
+/// Sonuç [Stream] olarak verilir; böylece yüzlerce sayfalık ekstrelerde
+/// ilerleme gösterilebilir.
 abstract class TextExtractor {
   Stream<PageText> extract(String filePath);
+}
+
+/// Tek tek sayfa okuyabilen çıkarıcı (OCR). Yalnızca taranmış sayfalar için
+/// çağrılır; metin katmanı olan sayfalar boşuna işlenmez.
+abstract class PageExtractor implements TextExtractor {
+  Future<PageText> extractPage(String filePath, int pageNumber);
 }
 
 /// Bir sayfanın metin katmanı var mı? Çok kısa veya boş sayfalar
@@ -16,32 +21,41 @@ bool looksLikeScannedPage(PageText page, {int minChars = 40}) {
   return total < minChars;
 }
 
+/// OCR yapılamadı: araç yok ya da hata verdi. Mesaj kullanıcıya gösterilir.
+class OcrException implements Exception {
+  final String message;
+  const OcrException(this.message);
+  @override
+  String toString() => message;
+}
+
 /// Önce metin katmanını dener; sayfa boş görünürse OCR'a düşer.
 ///
-/// [ocr] null ise taranmış sayfalar olduğu gibi (boş) geçer ve rapor
-/// katmanı bunu kullanıcıya bildirmelidir.
+/// OCR yoksa ya da başarısız olursa sayfa olduğu gibi geçer ve sebep
+/// [onOcrFailure] ile bildirilir: metin katmanlı sayfalar yine okunur.
 class LayeredTextExtractor implements TextExtractor {
   final TextExtractor textLayer;
-  final TextExtractor? ocr;
+  final PageExtractor? ocr;
+  final void Function(OcrException error)? onOcrFailure;
 
-  const LayeredTextExtractor({required this.textLayer, this.ocr});
+  const LayeredTextExtractor({required this.textLayer, this.ocr, this.onOcrFailure});
 
   @override
   Stream<PageText> extract(String filePath) async* {
-    final ocrExtractor = ocr;
-    // OCR pahalıdır; yalnızca ilk taranmış sayfada, bir kez çalıştırılır ve
-    // sonuçlar sayfa numarasına göre saklanır.
-    Map<int, PageText>? ocrPages;
-
+    var ocrExtractor = ocr;
     await for (final page in textLayer.extract(filePath)) {
-      if (!looksLikeScannedPage(page) || ocrExtractor == null) {
+      if (ocrExtractor == null || !looksLikeScannedPage(page)) {
         yield page;
         continue;
       }
-      ocrPages ??= {
-        await for (final p in ocrExtractor.extract(filePath)) p.pageNumber: p,
-      };
-      yield ocrPages[page.pageNumber] ?? page;
+      PageText? read;
+      try {
+        read = await ocrExtractor.extractPage(filePath, page.pageNumber);
+      } on OcrException catch (e) {
+        ocrExtractor = null; // Aynı hatayı her sayfada tekrarlama.
+        onOcrFailure?.call(e);
+      }
+      yield read ?? page;
     }
   }
 }

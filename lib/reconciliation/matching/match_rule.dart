@@ -37,3 +37,10 @@ bool oppositeDirection(LedgerEntry a, LedgerEntry b) {
   if (a.netAmount == 0 || b.netAmount == 0) return false;
   return (a.netAmount > 0) != (b.netAmount > 0);
 }
+
+/// İki takvim günü arasındaki gün sayısı. Yerel saatle fark alınırsa yaz
+/// saati geçişinde bir gün 23 saat sürer ve sonuç bir eksik çıkar.
+int daysBetween(DateTime a, DateTime b) => (dayNumber(a) - dayNumber(b)).abs();
+
+int dayNumber(DateTime d) =>
+    DateTime.utc(d.year, d.month, d.day).millisecondsSinceEpoch ~/ Duration.millisecondsPerDay;

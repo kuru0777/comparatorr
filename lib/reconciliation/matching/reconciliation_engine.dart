@@ -19,9 +19,11 @@ class ReconciliationEngine {
     int maxSumParts = 3,
   }) {
     return ReconciliationEngine(rules: [
+      const OpeningBalanceRule(),
       const ExactDocumentNoRule(),
       AmountDateToleranceRule(toleranceDays: dateToleranceDays),
       SumMatchRule(maxParts: maxSumParts),
+      const DocumentAmountMismatchRule(),
     ]);
   }
 
@@ -46,6 +48,7 @@ class ReconciliationEngine {
       unmatchedA: pool.a,
       unmatchedB: pool.b,
       needsReview: all.where((e) => e.source.needsReview).toList(),
+      searchLimited: rules.whereType<SumMatchRule>().any((r) => r.exhausted),
     );
   }
 }

@@ -4,7 +4,7 @@ import 'package:comparatorr/reconciliation/parsing/auto_parser.dart';
 import 'package:comparatorr/reconciliation/parsing/delimited_parser.dart';
 import 'package:comparatorr/reconciliation/parsing/statement_parser.dart';
 import 'package:comparatorr/reconciliation/parsing/templates.dart';
-import 'package:test/test.dart';
+import 'package:flutter_test/flutter_test.dart';
 
 PageText page(List<String> lines) => PageText(pageNumber: 1, lines: lines);
 

@@ -14,14 +14,27 @@ class ReconciliationReport {
   /// OCR güveni düşük olduğu için kullanıcı doğrulaması bekleyen kayıtlar.
   final List<LedgerEntry> needsReview;
 
+  /// Parçalı toplam araması iş sınırına takıldı; bulunmamış bileşim olabilir.
+  final bool searchLimited;
+
   const ReconciliationReport({
     required this.matches,
     required this.unmatchedA,
     required this.unmatchedB,
     required this.needsReview,
+    this.searchLimited = false,
   });
 
   int get matchedCount => matches.length;
+
+  /// İki tarafın tutarı birbirini kapatan eşleşmeler.
+  List<Match> get balancedMatches => [for (final m in matches) if (m.isBalanced) m];
+
+  /// Bağlanmış ama tutarı tutmayan çiftler.
+  List<Match> get amountDifferences => [for (final m in matches) if (!m.isBalanced) m];
+
+  /// Açıklanması gereken kalem sayısı.
+  int get openCount => amountDifferences.length + unmatchedA.length + unmatchedB.length;
 
   /// A tarafının net toplamı (borç - alacak), kuruş.
   int get netTotalA =>
@@ -40,7 +53,7 @@ class ReconciliationReport {
   int get unmatchedTotalB => unmatchedB.fold(0, (s, e) => s + e.netAmount);
 
   bool get isFullyReconciled =>
-      unmatchedA.isEmpty && unmatchedB.isEmpty && balanceDifference == 0;
+      openCount == 0 && matches.isNotEmpty && balanceDifference == 0;
 
   /// Kullanıcının elle seçtiği A ve B kayıtlarını eşleştirir.
   ///
@@ -58,13 +71,13 @@ class ReconciliationReport {
       entriesB: fromB,
       kind: MatchKind.manual,
       confidence: 1.0,
-      note: 'Elle eşleştirildi',
     );
     return ReconciliationReport(
       matches: [...matches, match],
       unmatchedA: unmatchedA.where((e) => !setA.contains(e)).toList(),
       unmatchedB: unmatchedB.where((e) => !setB.contains(e)).toList(),
       needsReview: needsReview,
+      searchLimited: searchLimited,
     );
   }
 
@@ -79,6 +92,7 @@ class ReconciliationReport {
       unmatchedA: sorted([...unmatchedA, ...match.entriesA]),
       unmatchedB: sorted([...unmatchedB, ...match.entriesB]),
       needsReview: needsReview,
+      searchLimited: searchLimited,
     );
   }
 

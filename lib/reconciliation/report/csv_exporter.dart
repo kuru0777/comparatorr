@@ -20,10 +20,10 @@ class CsvReportExporter {
     for (final m in report.matches) {
       i++;
       for (final e in m.entriesA) {
-        buf.writeln(_entryRow('Eşleşti #$i', _kind(m.kind), m.confidence, m.note, nameA, e));
+        buf.writeln(_entryRow(_status(m, i), m.kind.label, m.confidence, m.note, nameA, e));
       }
       for (final e in m.entriesB) {
-        buf.writeln(_entryRow('Eşleşti #$i', _kind(m.kind), m.confidence, m.note, nameB, e));
+        buf.writeln(_entryRow(_status(m, i), m.kind.label, m.confidence, m.note, nameB, e));
       }
     }
     for (final e in report.unmatchedA) {
@@ -47,23 +47,22 @@ class CsvReportExporter {
       note ?? '',
       side,
       e.date == null ? '' : _date(e.date!),
-      e.documentNo ?? '',
-      e.description,
+      _text(e.documentNo ?? ''),
+      _text(e.description),
       e.debit == 0 ? '' : TrAmountParser.format(e.debit),
       e.credit == 0 ? '' : TrAmountParser.format(e.credit),
       e.source.page?.toString() ?? '',
     ]);
   }
 
-  static String _kind(MatchKind k) => switch (k) {
-        MatchKind.exactDocumentNo => 'Belge No',
-        MatchKind.amountAndDate => 'Tutar+Tarih',
-        MatchKind.sum => 'Toplam',
-        MatchKind.manual => 'Elle',
-      };
+  static String _status(Match m, int i) => m.isBalanced ? 'Eşleşti #$i' : 'Tutar farkı #$i';
 
   static String _date(DateTime d) =>
       '${d.day.toString().padLeft(2, '0')}.${d.month.toString().padLeft(2, '0')}.${d.year}';
+
+  /// Excel `=`, `+`, `-`, `@` ile başlayan hücreyi formül sayıp çalıştırır.
+  /// Metin karşı tarafın dosyasından geldiği için kesme işaretiyle durdurulur.
+  static String _text(String s) => s.startsWith(RegExp(r'[=+\-@\t]')) ? "'$s" : s;
 
   String _row(List<String> cells) =>
       cells.map((c) => '"${c.replaceAll('"', '""')}"').join(';');
