@@ -32,11 +32,7 @@ class BalanceDrivenParser implements StatementParser {
     for (final page in pages) {
       for (final raw in page.lines) {
         if (raw.trim().isEmpty) continue;
-        final source = EntrySource(
-          page: page.pageNumber,
-          rawLine: raw,
-          ocrConfidence: page.ocrConfidence,
-        );
+        final source = EntrySource(page: page.pageNumber, rawLine: raw, ocrConfidence: page.ocrConfidence);
         final m = _line.firstMatch(raw);
         if (m == null) {
           final before = entries.list.length;

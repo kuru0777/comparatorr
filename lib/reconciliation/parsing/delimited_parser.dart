@@ -117,8 +117,11 @@ class DelimitedStatementParser implements StatementParser {
         description: description,
         debit: sides.debit,
         credit: sides.credit,
-        balance: _balance(cell(row, Field.balance), cell(row, Field.balanceDebit),
-            cell(row, Field.balanceCredit)),
+        balance: _balance(
+          cell(row, Field.balance),
+          cell(row, Field.balanceDebit),
+          cell(row, Field.balanceCredit),
+        ),
         source: source,
       );
     }

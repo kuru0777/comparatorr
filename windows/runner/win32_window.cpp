@@ -187,6 +187,16 @@ Win32Window::MessageHandler(HWND hwnd,
       }
       return 0;
 
+    case WM_GETMINMAXINFO: {
+      // Below this size the two statements no longer fit side by side.
+      double scale = FlutterDesktopGetDpiForMonitor(MonitorFromWindow(
+                         hwnd, MONITOR_DEFAULTTONEAREST)) / 96.0;
+      auto info = reinterpret_cast<MINMAXINFO*>(lparam);
+      info->ptMinTrackSize.x = Scale(1024, scale);
+      info->ptMinTrackSize.y = Scale(640, scale);
+      return 0;
+    }
+
     case WM_DPICHANGED: {
       auto newRectSize = reinterpret_cast<RECT*>(lparam);
       LONG newWidth = newRectSize->right - newRectSize->left;

@@ -80,7 +80,10 @@ class ColumnarStatementParser implements StatementParser {
     EntrySource source,
     EntryCollector entries,
   ) {
-    final numeric = [for (final c in columns) if (numericFields.contains(c.field)) c];
+    final numeric = [
+      for (final c in columns)
+        if (numericFields.contains(c.field)) c,
+    ];
     final firstNumeric = numeric.map((c) => c.left).reduce(min);
 
     // Sağdan başlayarak tutarları, yön harflerini ve para birimini topla.
@@ -97,8 +100,7 @@ class ColumnarStatementParser implements StatementParser {
         suffix = upper;
         end--;
       } else if (_amountCell(w.text) case (:final text, suffix: final glued)
-          when w.right >= firstNumeric &&
-              (isDecimalAmount(text) || numeric.any((c) => c.overlaps(w)))) {
+          when w.right >= firstNumeric && (isDecimalAmount(text) || numeric.any((c) => c.overlaps(w)))) {
         final value = amountParser.parse(text);
         if (value == null) break;
         amounts.insert(0, _Amount(w, value, glued ?? suffix));
@@ -204,8 +206,8 @@ class ColumnarStatementParser implements StatementParser {
           result = a.suffix == null
               ? a.value
               : a.suffix!.startsWith('A')
-                  ? -a.value.abs()
-                  : a.value.abs();
+              ? -a.value.abs()
+              : a.value.abs();
         case Field.balanceDebit:
           result = (result ?? 0) + a.value.abs();
         case Field.balanceCredit:
@@ -241,7 +243,10 @@ class ColumnarStatementParser implements StatementParser {
   }
 
   ({String? docNo, String description}) _assignText(
-      List<PositionedWord> words, int dateAt, List<_Column> columns) {
+    List<PositionedWord> words,
+    int dateAt,
+    List<_Column> columns,
+  ) {
     final text = [
       for (final c in columns)
         if (!numericFields.contains(c.field) && c.field != Field.date && c.field != Field.direction) c,
@@ -255,7 +260,9 @@ class ColumnarStatementParser implements StatementParser {
     for (final cell in _cells(rest)) {
       _Column? column;
       for (final c in text) {
-        if (column == null || c.distanceToSpan(cell.first.left, cell.last.right) < column.distanceToSpan(cell.first.left, cell.last.right)) {
+        if (column == null ||
+            c.distanceToSpan(cell.first.left, cell.last.right) <
+                column.distanceToSpan(cell.first.left, cell.last.right)) {
           column = c;
         }
       }
@@ -263,7 +270,8 @@ class ColumnarStatementParser implements StatementParser {
       switch (column?.field) {
         case Field.docNo:
           // Dar aralıklı satırda belge no ile açıklama tek hücreye düşebilir.
-          final wide = cell.length > 1 && text.any((c) => c.field == Field.description && cell.last.right > c.left);
+          final wide =
+              cell.length > 1 && text.any((c) => c.field == Field.description && cell.last.right > c.left);
           doc.add(wide ? cell.first.text : value);
           if (wide) desc.add(cell.skip(1).map((w) => w.text).join(' '));
         case Field.ignore:

@@ -107,11 +107,15 @@ class CliOcrExtractor implements PageExtractor {
       int.parse(RegExp(r'-(\d+)\.png$', caseSensitive: false).firstMatch(path)?[1] ?? '1');
 
   Future<PageText> _ocrImage(String imagePath, {required int pageNumber}) async {
-    final out = await _run(
-      config.tesseractPath,
-      [imagePath, 'stdout', '-l', config.language, '--psm', '6', 'tsv'],
-      'Tesseract',
-    );
+    final out = await _run(config.tesseractPath, [
+      imagePath,
+      'stdout',
+      '-l',
+      config.language,
+      '--psm',
+      '6',
+      'tsv',
+    ], 'Tesseract');
     return parseTsv(out, pageNumber: pageNumber);
   }
 
@@ -120,9 +124,12 @@ class CliOcrExtractor implements PageExtractor {
   Future<String> _run(String executable, List<String> args, String tool) async {
     final ProcessResult r;
     try {
-      r = await Process.run(executable, args,
-          stdoutEncoding: const Utf8Codec(allowMalformed: true),
-          stderrEncoding: const Utf8Codec(allowMalformed: true));
+      r = await Process.run(
+        executable,
+        args,
+        stdoutEncoding: const Utf8Codec(allowMalformed: true),
+        stderrEncoding: const Utf8Codec(allowMalformed: true),
+      );
     } on ProcessException {
       throw OcrException('$tool bulunamadı. Ayarlar ekranından yolunu gösterin.');
     }
@@ -149,13 +156,17 @@ class CliOcrExtractor implements PageExtractor {
       if (text.isEmpty) continue;
       final left = double.tryParse(cols[6]) ?? 0;
       final top = double.tryParse(cols[7]) ?? 0;
-      lines.putIfAbsent('${cols[2]}/${cols[3]}/${cols[4]}', () => []).add(PositionedWord(
-            text: text,
-            left: left,
-            right: left + (double.tryParse(cols[8]) ?? 0),
-            top: top,
-            bottom: top + (double.tryParse(cols[9]) ?? 0),
-          ));
+      lines
+          .putIfAbsent('${cols[2]}/${cols[3]}/${cols[4]}', () => [])
+          .add(
+            PositionedWord(
+              text: text,
+              left: left,
+              right: left + (double.tryParse(cols[8]) ?? 0),
+              top: top,
+              bottom: top + (double.tryParse(cols[9]) ?? 0),
+            ),
+          );
       final conf = double.tryParse(cols[10]);
       if (conf != null && conf >= 0) {
         confSum += conf;

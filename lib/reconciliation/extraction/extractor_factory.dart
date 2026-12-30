@@ -38,7 +38,8 @@ TextExtractor extractorFor(
   if (lower.endsWith('.xlsx') || lower.endsWith('.xlsm')) return const XlsxExtractor();
   if (lower.endsWith('.xls')) {
     throw const FormatException(
-        'Eski Excel biçimi (.xls) okunamıyor. Dosyayı Excel\'de .xlsx olarak kaydedin.');
+      'Eski Excel biçimi (.xls) okunamıyor. Dosyayı Excel\'de .xlsx olarak kaydedin.',
+    );
   }
   return const PlainTextExtractor();
 }

@@ -49,8 +49,9 @@ class PdfReportExporter {
     final regular = pw.Font.ttf(ByteData.sublistView(regularFont));
     final bold = pw.Font.ttf(ByteData.sublistView(boldFont));
     final doc = pw.Document(
-      theme: pw.ThemeData.withFont(base: regular, bold: bold)
-          .copyWith(defaultTextStyle: pw.TextStyle(font: regular, fontBold: bold, fontSize: 8, color: _text)),
+      theme: pw.ThemeData.withFont(base: regular, bold: bold).copyWith(
+        defaultTextStyle: pw.TextStyle(font: regular, fontBold: bold, fontSize: 8, color: _text),
+      ),
       title: 'Mutabakat raporu',
     );
 
@@ -66,94 +67,145 @@ class PdfReportExporter {
         ..._matchSection('Eşleşen kayıtlar', report.balancedMatches, nameA, nameB),
     ];
 
-    doc.addPage(pw.MultiPage(
-      pageFormat: PdfPageFormat.a4,
-      margin: const pw.EdgeInsets.fromLTRB(28, 28, 28, 24),
-      // Varsayılan sınır 20 sayfadır; uzun ekstrede dışa aktarma çöker.
-      maxPages: 5000,
-      footer: (ctx) => pw.Padding(
-        padding: const pw.EdgeInsets.only(top: 8),
-        child: pw.Row(mainAxisAlignment: pw.MainAxisAlignment.spaceBetween, children: [
-          pw.Text('comparatorr ile hazırlandı', style: const pw.TextStyle(fontSize: 7, color: _muted)),
-          pw.Text('Sayfa ${ctx.pageNumber} / ${ctx.pagesCount}',
-              style: const pw.TextStyle(fontSize: 7, color: _muted)),
-        ]),
+    doc.addPage(
+      pw.MultiPage(
+        pageFormat: PdfPageFormat.a4,
+        margin: const pw.EdgeInsets.fromLTRB(28, 28, 28, 24),
+        // Varsayılan sınır 20 sayfadır; uzun ekstrede dışa aktarma çöker.
+        maxPages: 5000,
+        footer: (ctx) => pw.Padding(
+          padding: const pw.EdgeInsets.only(top: 8),
+          child: pw.Row(
+            mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+            children: [
+              pw.Text('comparatorr ile hazırlandı', style: const pw.TextStyle(fontSize: 7, color: _muted)),
+              pw.Text(
+                'Sayfa ${ctx.pageNumber} / ${ctx.pagesCount}',
+                style: const pw.TextStyle(fontSize: 7, color: _muted),
+              ),
+            ],
+          ),
+        ),
+        build: (_) => content,
       ),
-      build: (_) => content,
-    ));
+    );
     return doc.save();
   }
 
-  pw.Widget _head(ReconciliationReport r, String nameA, String nameB, String? fileA, String? fileB,
-      DateTime? createdAt) {
+  pw.Widget _head(
+    ReconciliationReport r,
+    String nameA,
+    String nameB,
+    String? fileA,
+    String? fileB,
+    DateTime? createdAt,
+  ) {
     final ok = r.isFullyReconciled;
     pw.Widget fact(String k, String v) => pw.Expanded(
-          child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
-            pw.Text(k, style: const pw.TextStyle(fontSize: 7.5, color: _muted)),
-            pw.SizedBox(height: 2),
-            pw.Text(v, style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold)),
-          ]),
-        );
-    return pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
-      pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
-        pw.Expanded(
-          child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
-            pw.Text('Mutabakat raporu',
-                style: pw.TextStyle(fontSize: 22, fontWeight: pw.FontWeight.bold, color: _ink)),
-            pw.SizedBox(height: 6),
-            pw.Text('$nameA: ${fileA ?? '-'}'),
-            pw.Text('$nameB: ${fileB ?? '-'}'),
-            if (createdAt != null)
-              pw.Text('Tarih: ${_date(createdAt)}', style: const pw.TextStyle(color: _muted)),
-          ]),
-        ),
-        pw.Container(
-          padding: const pw.EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-          decoration: pw.BoxDecoration(border: pw.Border.all(color: ok ? _ok : _danger, width: 2)),
-          child: pw.Column(children: [
-            pw.Text(ok ? 'MUTABIK' : 'MUTABIK DEĞİL',
-                style: pw.TextStyle(
-                    fontSize: 13, fontWeight: pw.FontWeight.bold, color: ok ? _ok : _danger)),
-            pw.Text('Bakiye farkı ${TrAmountParser.format(r.balanceDifference)}',
-                style: pw.TextStyle(color: ok ? _ok : _danger)),
-          ]),
-        ),
-      ]),
-      pw.SizedBox(height: 14),
-      pw.Container(
-        padding: const pw.EdgeInsets.symmetric(vertical: 8),
-        decoration: const pw.BoxDecoration(
-            border: pw.Border(top: pw.BorderSide(color: _ink, width: 1.5), bottom: pw.BorderSide(color: _line))),
-        child: pw.Row(children: [
-          fact('Eşleşen', '${r.balancedMatches.length}'),
-          fact('Tutar farkı', '${r.amountDifferences.length}'),
-          fact('Yalnızca bizde', '${r.unmatchedA.length}  /  ${TrAmountParser.format(r.unmatchedTotalA)}'),
-          fact('Yalnızca karşıda', '${r.unmatchedB.length}  /  ${TrAmountParser.format(r.unmatchedTotalB)}'),
-        ]),
+      child: pw.Column(
+        crossAxisAlignment: pw.CrossAxisAlignment.start,
+        children: [
+          pw.Text(k, style: const pw.TextStyle(fontSize: 7.5, color: _muted)),
+          pw.SizedBox(height: 2),
+          pw.Text(v, style: pw.TextStyle(fontSize: 11, fontWeight: pw.FontWeight.bold)),
+        ],
       ),
-      if (r.needsReview.isNotEmpty)
-        pw.Padding(
-          padding: const pw.EdgeInsets.only(top: 6),
-          child: pw.Text(
-              '${r.needsReview.length} kayıt taranmış sayfadan düşük güvenle okundu; aslıyla karşılaştırın.',
-              style: const pw.TextStyle(color: _danger)),
+    );
+    return pw.Column(
+      crossAxisAlignment: pw.CrossAxisAlignment.start,
+      children: [
+        pw.Row(
+          crossAxisAlignment: pw.CrossAxisAlignment.start,
+          children: [
+            pw.Expanded(
+              child: pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.start,
+                children: [
+                  pw.Text(
+                    'Mutabakat raporu',
+                    style: pw.TextStyle(fontSize: 22, fontWeight: pw.FontWeight.bold, color: _ink),
+                  ),
+                  pw.SizedBox(height: 6),
+                  pw.Text('$nameA: ${fileA ?? '-'}'),
+                  pw.Text('$nameB: ${fileB ?? '-'}'),
+                  if (createdAt != null)
+                    pw.Text('Tarih: ${_date(createdAt)}', style: const pw.TextStyle(color: _muted)),
+                ],
+              ),
+            ),
+            pw.Container(
+              padding: const pw.EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+              decoration: pw.BoxDecoration(border: pw.Border.all(color: ok ? _ok : _danger, width: 2)),
+              child: pw.Column(
+                children: [
+                  pw.Text(
+                    ok ? 'MUTABIK' : 'MUTABIK DEĞİL',
+                    style: pw.TextStyle(
+                      fontSize: 13,
+                      fontWeight: pw.FontWeight.bold,
+                      color: ok ? _ok : _danger,
+                    ),
+                  ),
+                  pw.Text(
+                    'Bakiye farkı ${TrAmountParser.format(r.balanceDifference)}',
+                    style: pw.TextStyle(color: ok ? _ok : _danger),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
-    ]);
+        pw.SizedBox(height: 14),
+        pw.Container(
+          padding: const pw.EdgeInsets.symmetric(vertical: 8),
+          decoration: const pw.BoxDecoration(
+            border: pw.Border(
+              top: pw.BorderSide(color: _ink, width: 1.5),
+              bottom: pw.BorderSide(color: _line),
+            ),
+          ),
+          child: pw.Row(
+            children: [
+              fact('Eşleşen', '${r.balancedMatches.length}'),
+              fact('Tutar farkı', '${r.amountDifferences.length}'),
+              fact(
+                'Yalnızca bizde',
+                '${r.unmatchedA.length}  /  ${TrAmountParser.format(r.unmatchedTotalA)}',
+              ),
+              fact(
+                'Yalnızca karşıda',
+                '${r.unmatchedB.length}  /  ${TrAmountParser.format(r.unmatchedTotalB)}',
+              ),
+            ],
+          ),
+        ),
+        if (r.needsReview.isNotEmpty)
+          pw.Padding(
+            padding: const pw.EdgeInsets.only(top: 6),
+            child: pw.Text(
+              '${r.needsReview.length} kayıt taranmış sayfadan düşük güvenle okundu; aslıyla karşılaştırın.',
+              style: const pw.TextStyle(color: _danger),
+            ),
+          ),
+      ],
+    );
   }
 
   pw.Widget _title(String text, int count) => pw.Padding(
-        padding: const pw.EdgeInsets.only(top: 16, bottom: 5),
-        child: pw.Text('$text ($count)',
-            style: pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold, color: _ink)),
-      );
+    padding: const pw.EdgeInsets.only(top: 16, bottom: 5),
+    child: pw.Text(
+      '$text ($count)',
+      style: pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold, color: _ink),
+    ),
+  );
 
   List<pw.Widget> _entrySection(String title, List<LedgerEntry> list, String side, PdfColor color) => [
-        _title(title, list.length),
-        _table([
-          for (final e in list) _row(side, e, color),
-          _total('Toplam', list.fold(0, (s, e) => s + e.netAmount)),
-        ]),
-      ];
+    _title(title, list.length),
+    _table([
+      for (final e in list) _row(side, e, color),
+      _total('Toplam', list.fold(0, (s, e) => s + e.netAmount)),
+    ]),
+  ];
 
   List<pw.Widget> _matchSection(String title, List<Match> matches, String nameA, String nameB) {
     final rows = <pw.TableRow>[];
@@ -163,12 +215,14 @@ class PdfReportExporter {
         if (m.note != null) m.note!,
         if (!m.isBalanced) 'fark ${TrAmountParser.format(m.difference)}',
       ].join('  ·  ');
-      rows.add(pw.TableRow(children: [
-        for (var i = 0; i < 6; i++)
-          i == 3
-              ? _cell(label, color: m.isBalanced ? _muted : _danger, top: 5)
-              : pw.SizedBox(),
-      ]));
+      rows.add(
+        pw.TableRow(
+          children: [
+            for (var i = 0; i < 6; i++)
+              i == 3 ? _cell(label, color: m.isBalanced ? _muted : _danger, top: 5) : pw.SizedBox(),
+          ],
+        ),
+      );
       for (final e in m.entriesA) {
         rows.add(_row(nameA, e, _ours));
       }
@@ -180,54 +234,62 @@ class PdfReportExporter {
   }
 
   pw.Widget _table(List<pw.TableRow> rows) => pw.Table(
-        columnWidths: _widths,
+    columnWidths: _widths,
+    children: [
+      pw.TableRow(
+        repeat: true,
+        decoration: const pw.BoxDecoration(color: _ink),
         children: [
-          pw.TableRow(
-            repeat: true,
-            decoration: const pw.BoxDecoration(color: _ink),
-            children: [
-              for (final h in ['Taraf', 'Tarih', 'Belge no', 'Açıklama', 'Borç', 'Alacak'])
-                _cell(h, color: PdfColors.white, bold: true, right: h == 'Borç' || h == 'Alacak'),
-            ],
-          ),
-          ...rows,
+          for (final h in ['Taraf', 'Tarih', 'Belge no', 'Açıklama', 'Borç', 'Alacak'])
+            _cell(h, color: PdfColors.white, bold: true, right: h == 'Borç' || h == 'Alacak'),
         ],
-      );
+      ),
+      ...rows,
+    ],
+  );
 
   pw.TableRow _row(String side, LedgerEntry e, PdfColor color) => pw.TableRow(
-        decoration: pw.BoxDecoration(
-            color: color, border: const pw.Border(bottom: pw.BorderSide(color: PdfColors.white, width: 1))),
-        children: [
-          _cell(side),
-          _cell(e.date == null ? '' : _date(e.date!)),
-          _cell(e.documentNo ?? ''),
-          _cell(e.description),
-          _cell(e.debit == 0 ? '' : TrAmountParser.format(e.debit), right: true),
-          _cell(e.credit == 0 ? '' : TrAmountParser.format(e.credit), right: true),
-        ],
-      );
+    decoration: pw.BoxDecoration(
+      color: color,
+      border: const pw.Border(bottom: pw.BorderSide(color: PdfColors.white, width: 1)),
+    ),
+    children: [
+      _cell(side),
+      _cell(e.date == null ? '' : _date(e.date!)),
+      _cell(e.documentNo ?? ''),
+      _cell(e.description),
+      _cell(e.debit == 0 ? '' : TrAmountParser.format(e.debit), right: true),
+      _cell(e.credit == 0 ? '' : TrAmountParser.format(e.credit), right: true),
+    ],
+  );
 
-  pw.TableRow _total(String label, int net) => pw.TableRow(children: [
-        pw.SizedBox(),
-        pw.SizedBox(),
-        pw.SizedBox(),
-        _cell(label, bold: true, right: true),
-        _cell(net > 0 ? TrAmountParser.format(net) : '', bold: true, right: true),
-        _cell(net < 0 ? TrAmountParser.format(-net) : '', bold: true, right: true),
-      ]);
+  pw.TableRow _total(String label, int net) => pw.TableRow(
+    children: [
+      pw.SizedBox(),
+      pw.SizedBox(),
+      pw.SizedBox(),
+      _cell(label, bold: true, right: true),
+      _cell(net > 0 ? TrAmountParser.format(net) : '', bold: true, right: true),
+      _cell(net < 0 ? TrAmountParser.format(-net) : '', bold: true, right: true),
+    ],
+  );
 
-  pw.Widget _cell(String text,
-          {PdfColor color = _text, bool bold = false, bool right = false, double top = 3}) =>
-      pw.Container(
-        alignment: right ? pw.Alignment.centerRight : pw.Alignment.centerLeft,
-        padding: pw.EdgeInsets.fromLTRB(4, top, 4, 3),
-        child: pw.Text(
-          // Tek hücre bir sayfadan uzun olursa tablo bölünemez.
-          text.length > 300 ? '${text.substring(0, 300)}…' : text,
-          textAlign: right ? pw.TextAlign.right : pw.TextAlign.left,
-          style: pw.TextStyle(color: color, fontWeight: bold ? pw.FontWeight.bold : null),
-        ),
-      );
+  pw.Widget _cell(
+    String text, {
+    PdfColor color = _text,
+    bool bold = false,
+    bool right = false,
+    double top = 3,
+  }) => pw.Container(
+    alignment: right ? pw.Alignment.centerRight : pw.Alignment.centerLeft,
+    padding: pw.EdgeInsets.fromLTRB(4, top, 4, 3),
+    child: pw.Text(
+      // Tek hücre bir sayfadan uzun olursa tablo bölünemez.
+      text.length > 300 ? '${text.substring(0, 300)}…' : text,
+      textAlign: right ? pw.TextAlign.right : pw.TextAlign.left,
+      style: pw.TextStyle(color: color, fontWeight: bold ? pw.FontWeight.bold : null),
+    ),
+  );
 
   static String _date(DateTime d) =>
       '${d.day.toString().padLeft(2, '0')}.${d.month.toString().padLeft(2, '0')}.${d.year}';

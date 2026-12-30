@@ -49,10 +49,7 @@ void main() {
   test('tutar ve tarih toleransı ile eşleşme, en yakın tarih seçilir', () {
     final report = engine.reconcile(
       [a(0, '2024-03-05', debit: 50000)],
-      [
-        b(0, '2024-03-09', credit: 50000),
-        b(1, '2024-03-06', credit: 50000),
-      ],
+      [b(0, '2024-03-09', credit: 50000), b(1, '2024-03-06', credit: 50000)],
     );
     final m = report.matches.single;
     expect(m.kind, MatchKind.amountAndDate);
@@ -62,10 +59,7 @@ void main() {
   });
 
   test('tarih toleransı dışındaki kayıt eşleşmez', () {
-    final report = engine.reconcile(
-      [a(0, '2024-03-01', debit: 50000)],
-      [b(0, '2024-03-30', credit: 50000)],
-    );
+    final report = engine.reconcile([a(0, '2024-03-01', debit: 50000)], [b(0, '2024-03-30', credit: 50000)]);
     expect(report.matches, isEmpty);
   });
 
@@ -90,20 +84,13 @@ void main() {
     // Aynı tutarlı iki fatura; belge no ile doğru eşleşme, tarih ile yanlış
     // eşleşme yapılabilirdi.
     final report = engine.reconcile(
-      [
-        a(0, '2024-03-01', doc: 'FT-1', debit: 10000),
-        a(1, '2024-03-02', doc: 'FT-2', debit: 10000),
-      ],
-      [
-        b(0, '2024-03-01', doc: 'FT-2', credit: 10000),
-        b(1, '2024-03-02', doc: 'FT-1', credit: 10000),
-      ],
+      [a(0, '2024-03-01', doc: 'FT-1', debit: 10000), a(1, '2024-03-02', doc: 'FT-2', debit: 10000)],
+      [b(0, '2024-03-01', doc: 'FT-2', credit: 10000), b(1, '2024-03-02', doc: 'FT-1', credit: 10000)],
     );
     expect(report.matches.length, 2);
     for (final m in report.matches) {
       expect(m.kind, MatchKind.exactDocumentNo);
-      expect(m.entriesA.single.normalizedDocumentNo,
-          m.entriesB.single.normalizedDocumentNo);
+      expect(m.entriesA.single.normalizedDocumentNo, m.entriesB.single.normalizedDocumentNo);
     }
   });
 
@@ -124,8 +111,7 @@ void main() {
       [a(0, '2024-03-03', debit: 50000), a(1, '2024-03-05', debit: 50000)],
       [b(0, '2024-03-05', credit: 50000), b(1, '2024-03-08', credit: 50000)],
     );
-    expect(report.matches.map((m) => (m.entriesA.single.index, m.entriesB.single.index)),
-        [(0, 1), (1, 0)]);
+    expect(report.matches.map((m) => (m.entriesA.single.index, m.entriesB.single.index)), [(0, 1), (1, 0)]);
   });
 
   test('belge no aynı, tutar farklı: eşleşme değil fark', () {
@@ -143,9 +129,19 @@ void main() {
 
   test('devir bakiyeleri birbirine bağlanır', () {
     const openA = LedgerEntry(
-        side: LedgerSide.a, index: 0, description: 'Devir', debit: 9000, isOpening: true);
+      side: LedgerSide.a,
+      index: 0,
+      description: 'Devir',
+      debit: 9000,
+      isOpening: true,
+    );
     const openB = LedgerEntry(
-        side: LedgerSide.b, index: 0, description: 'Devir', credit: 9000, isOpening: true);
+      side: LedgerSide.b,
+      index: 0,
+      description: 'Devir',
+      credit: 9000,
+      isOpening: true,
+    );
     final report = engine.reconcile([openA], [openB]);
     expect(report.matches.single.kind, MatchKind.opening);
     expect(report.isFullyReconciled, isTrue);
@@ -174,16 +170,17 @@ void main() {
   group('parçalı toplam araması sınırlıdır', () {
     // Çift tutarlar tek hedefi asla vermez: arama en kötü durumda her
     // bileşime bakmak zorundadır.
-    List<LedgerEntry> singles(int n) =>
-        [for (var i = 0; i < n; i++) a(i, '2024-03-15', debit: 1000001 + i * 2)];
-    List<LedgerEntry> parts(int n) =>
-        [for (var i = 0; i < n; i++) b(i, '2024-03-15', credit: 200000 + i * 14)];
+    List<LedgerEntry> singles(int n) => [
+      for (var i = 0; i < n; i++) a(i, '2024-03-15', debit: 1000001 + i * 2),
+    ];
+    List<LedgerEntry> parts(int n) => [
+      for (var i = 0; i < n; i++) b(i, '2024-03-15', credit: 200000 + i * 14),
+    ];
 
     test('aşırı parça sayısı üst sınıra çekilir ve iş biter', () {
       expect(SumMatchRule(maxParts: 999).maxParts, SumMatchRule.maxAllowedParts);
       final watch = Stopwatch()..start();
-      final report = ReconciliationEngine.standard(maxSumParts: 999)
-          .reconcile(singles(200), parts(400));
+      final report = ReconciliationEngine.standard(maxSumParts: 999).reconcile(singles(200), parts(400));
       expect(report.searchLimited, isTrue);
       expect(report.unmatchedA.length, 200);
       expect(watch.elapsed, lessThan(const Duration(seconds: 10)));
@@ -212,8 +209,7 @@ void main() {
         ],
       );
       final hints = hintsFor(report);
-      String? of(int i) =>
-          hints[report.unmatchedA.singleWhere((e) => e.index == i)]?.text;
+      String? of(int i) => hints[report.unmatchedA.singleWhere((e) => e.index == i)]?.text;
       expect(of(1), contains('iki kez'));
       expect(of(2), contains('aynı yöne'));
       expect(of(3), contains('40 gün'));

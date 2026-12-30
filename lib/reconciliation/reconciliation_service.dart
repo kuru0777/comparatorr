@@ -104,8 +104,7 @@ class IsolateJob<T> {
           finish(() => done.completeError(StateError('İş beklenmedik biçimde durdu.')));
       }
     });
-    Isolate.spawn(_entry<T>, (work, port.sendPort), onError: port.sendPort, onExit: port.sendPort)
-        .then((i) {
+    Isolate.spawn(_entry<T>, (work, port.sendPort), onError: port.sendPort, onExit: port.sendPort).then((i) {
       isolate = i;
       if (cancelled) i.kill(priority: Isolate.immediate);
     });
@@ -117,8 +116,7 @@ class IsolateJob<T> {
     });
   }
 
-  static Future<void> _entry<T>(
-      (Future<T> Function(void Function(String)) work, SendPort port) args) async {
+  static Future<void> _entry<T>((Future<T> Function(void Function(String)) work, SendPort port) args) async {
     final (work, port) = args;
     try {
       final value = await work((m) => port.send((progress: m)));
@@ -147,8 +145,7 @@ class ReconciliationService {
     String pathA,
     String pathB, {
     ReconciliationOptions options = const ReconciliationOptions(),
-  }) =>
-      start(pathA, pathB, options: options).result;
+  }) => start(pathA, pathB, options: options).result;
 
   IsolateJob<ReconciliationResult> start(
     String pathA,
@@ -156,15 +153,15 @@ class ReconciliationService {
     ReconciliationOptions options = const ReconciliationOptions(),
     void Function(String message)? onProgress,
   }) {
-    return IsolateJob.start(
-      _bind(pathA, pathB, options),
-      onProgress: onProgress,
-    );
+    return IsolateJob.start(_bind(pathA, pathB, options), onProgress: onProgress);
   }
 
   /// Kapanış yalnızca gönderilebilir değerler tutsun diye ayrı işlevdedir.
   static Future<ReconciliationResult> Function(void Function(String)) _bind(
-          String a, String b, ReconciliationOptions options) =>
+    String a,
+    String b,
+    ReconciliationOptions options,
+  ) =>
       (report) => runSync(a, b, options: options, onProgress: report);
 
   /// Aynı işi çağıran isolate'te yapar. Testlerde ve isolate içinde kullanılır.
@@ -185,20 +182,19 @@ class ReconciliationService {
     );
     final report = engine.reconcile(sideA.entries, sideB.entries);
     if (report.searchLimited) {
-      warnings.add('Parçalı toplam araması bu dosyada çok uzun sürdüğü için yarıda kesildi. '
-          'Parça sayısını azaltın ya da kalanları elle eşleştirin.');
+      warnings.add(
+        'Parçalı toplam araması bu dosyada çok uzun sürdüğü için yarıda kesildi. '
+        'Parça sayısını azaltın ya da kalanları elle eşleştirin.',
+      );
     }
     if (!options.sameDirection && _looksSameDirection(report)) {
-      warnings.add('İki ekstre de aynı yönde yazılmış görünüyor. '
-          '"Ekstreler aynı taraftan" seçeneğini açıp yeniden deneyin.');
+      warnings.add(
+        'İki ekstre de aynı yönde yazılmış görünüyor. '
+        '"Ekstreler aynı taraftan" seçeneğini açıp yeniden deneyin.',
+      );
     }
 
-    return ReconciliationResult(
-      sideA: sideA,
-      sideB: sideB,
-      report: report,
-      warnings: warnings,
-    );
+    return ReconciliationResult(sideA: sideA, sideB: sideB, report: report, warnings: warnings);
   }
 
   /// Karşılıksızlar arasında aynı yön ve tutarda çiftler, bulunan
@@ -235,19 +231,22 @@ class ReconciliationService {
     final unread = countUnreadRows(read.pages, parsed);
     final lineCount = read.pages.fold<int>(0, (s, p) => s + p.lines.length);
     if (parsed.isEmpty && read.pages.any((p) => p.lines.any((l) => l.trim().isNotEmpty))) {
-      warnings.add('$name: metin okundu ($lineCount satır) ama hiçbir satır '
-          'ekstre kaydı olarak tanınmadı. Dosyada tarih ve borç/alacak '
-          'sütunları olduğundan emin olun.');
+      warnings.add(
+        '$name: metin okundu ($lineCount satır) ama hiçbir satır '
+        'ekstre kaydı olarak tanınmadı. Dosyada tarih ve borç/alacak '
+        'sütunları olduğundan emin olun.',
+      );
     } else if (unread > 0) {
-      warnings.add('$name: tarihle başlayan $unread satır kayda çevrilemedi. '
-          'Sonucu kesinleştirmeden bu satırları dosyadan kontrol edin.');
+      warnings.add(
+        '$name: tarihle başlayan $unread satır kayda çevrilemedi. '
+        'Sonucu kesinleştirmeden bu satırları dosyadan kontrol edin.',
+      );
     }
 
     // Tutarsız (0,00) satırlar mutabakatı etkilemez.
     final entries = [
       for (final e in parsed)
-        if (e.debit != 0 || e.credit != 0)
-          options.sameDirection && side == LedgerSide.b ? e.mirrored() : e,
+        if (e.debit != 0 || e.credit != 0) options.sameDirection && side == LedgerSide.b ? e.mirrored() : e,
     ];
     return SideSummary(
       filePath: path,
@@ -303,8 +302,10 @@ Future<DocumentText> readDocument(
   if (error != null) {
     warnings.add('$name: $scanned sayfa taranmış ama okunamadı. ${error.message}');
   } else if (scanned > 0 && ocr == null) {
-    warnings.add('$name: $scanned sayfa taranmış görünüyor ve OCR kapalı. '
-        'Bu sayfalardaki kayıtlar okunamadı.');
+    warnings.add(
+      '$name: $scanned sayfa taranmış görünüyor ve OCR kapalı. '
+      'Bu sayfalardaki kayıtlar okunamadı.',
+    );
   }
   return DocumentText(filePath: path, pages: pages, scannedPages: scanned, warnings: warnings);
 }

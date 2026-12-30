@@ -31,12 +31,7 @@ class PageText {
   /// Sayfa OCR ile okunduysa sayfa geneli güven puanı; aksi halde null.
   final double? ocrConfidence;
 
-  const PageText({
-    required this.pageNumber,
-    required this.lines,
-    this.words,
-    this.ocrConfidence,
-  });
+  const PageText({required this.pageNumber, required this.lines, this.words, this.ocrConfidence});
 
   /// Dağınık kelimeleri düşey konuma göre satırlara toplar.
   factory PageText.fromWords({

@@ -25,20 +25,16 @@ class AutoStatementParser implements StatementParser {
   ParseAttempt? lastAttempt;
 
   AutoStatementParser({List<StatementParser>? candidates, List<String>? names})
-      : candidates = candidates ??
-            [
-              for (final t in StatementTemplates.all) TemplateStatementParser(t),
-              const DelimitedStatementParser(),
-              const ColumnarStatementParser(),
-              const BalanceDrivenParser(),
-            ],
-        candidateNames = names ??
-            [
-              for (final t in StatementTemplates.all) t.name,
-              'delimited',
-              'columnar',
-              'balance',
-            ];
+    : candidates =
+          candidates ??
+          [
+            for (final t in StatementTemplates.all) TemplateStatementParser(t),
+            const DelimitedStatementParser(),
+            const ColumnarStatementParser(),
+            const BalanceDrivenParser(),
+          ],
+      candidateNames =
+          names ?? [for (final t in StatementTemplates.all) t.name, 'delimited', 'columnar', 'balance'];
 
   @override
   List<LedgerEntry> parse(List<PageText> pages, LedgerSide side) {
@@ -90,9 +86,7 @@ final _trailingAmount = RegExp(r'\d[.,]\d{2}(\s+-)?$');
 
 /// Tarihle başlayan ama kayda dönüşmeyen satır sayısı: sessiz kayıp olmasın.
 int countUnreadRows(List<PageText> pages, List<LedgerEntry> entries) {
-  final read = {
-    for (final e in entries) (e.source.page, e.source.rawLine),
-  };
+  final read = {for (final e in entries) (e.source.page, e.source.rawLine)};
   var n = 0;
   for (final p in pages) {
     for (final l in p.lines) {

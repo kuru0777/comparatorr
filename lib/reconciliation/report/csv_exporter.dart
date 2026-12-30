@@ -11,10 +11,21 @@ class CsvReportExporter {
 
   String export(ReconciliationReport report, {String nameA = 'A', String nameB = 'B'}) {
     final buf = StringBuffer('﻿');
-    buf.writeln(_row([
-      'Durum', 'Kural', 'Güven', 'Not', 'Taraf', 'Tarih', 'Belge No',
-      'Açıklama', 'Borç', 'Alacak', 'Sayfa',
-    ]));
+    buf.writeln(
+      _row([
+        'Durum',
+        'Kural',
+        'Güven',
+        'Not',
+        'Taraf',
+        'Tarih',
+        'Belge No',
+        'Açıklama',
+        'Borç',
+        'Alacak',
+        'Sayfa',
+      ]),
+    );
 
     var i = 0;
     for (final m in report.matches) {
@@ -64,6 +75,5 @@ class CsvReportExporter {
   /// Metin karşı tarafın dosyasından geldiği için kesme işaretiyle durdurulur.
   static String _text(String s) => s.startsWith(RegExp(r'[=+\-@\t]')) ? "'$s" : s;
 
-  String _row(List<String> cells) =>
-      cells.map((c) => '"${c.replaceAll('"', '""')}"').join(';');
+  String _row(List<String> cells) => cells.map((c) => '"${c.replaceAll('"', '""')}"').join(';');
 }

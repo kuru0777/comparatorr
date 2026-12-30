@@ -17,8 +17,7 @@ class XlsxExtractor implements TextExtractor {
 
   @override
   Stream<PageText> extract(String filePath) async* {
-    const unreadable =
-        FormatException('Excel dosyası açılamadı. Bozuk ya da parola korumalı olabilir.');
+    const unreadable = FormatException('Excel dosyası açılamadı. Bozuk ya da parola korumalı olabilir.');
     final Archive zip;
     try {
       zip = ZipDecoder().decodeBytes(await File(filePath).readAsBytes());
@@ -32,8 +31,8 @@ class XlsxExtractor implements TextExtractor {
     }
 
     final shared = [
-      for (final si in part('xl/sharedStrings.xml')?.findAllElements('si', namespaceUri: '*') ??
-          const <XmlElement>[])
+      for (final si
+          in part('xl/sharedStrings.xml')?.findAllElements('si', namespaceUri: '*') ?? const <XmlElement>[])
         _text(si),
     ];
     final dateStyles = _dateStyles(part('xl/styles.xml'));
@@ -60,12 +59,10 @@ class XlsxExtractor implements TextExtractor {
 
   static Iterable<String> _sheetPaths(XmlDocument? workbook, XmlDocument? rels) sync* {
     final targets = {
-      for (final r in rels?.findAllElements('Relationship', namespaceUri: '*') ??
-          const <XmlElement>[])
+      for (final r in rels?.findAllElements('Relationship', namespaceUri: '*') ?? const <XmlElement>[])
         r.getAttribute('Id'): r.getAttribute('Target') ?? '',
     };
-    for (final s
-        in workbook?.findAllElements('sheet', namespaceUri: '*') ?? const <XmlElement>[]) {
+    for (final s in workbook?.findAllElements('sheet', namespaceUri: '*') ?? const <XmlElement>[]) {
       if (s.getAttribute('state')?.contains('idden') ?? false) continue;
       final id = s.attributes.where((a) => a.name.local == 'id').firstOrNull?.value;
       final target = targets[id];
@@ -74,8 +71,10 @@ class XlsxExtractor implements TextExtractor {
     }
   }
 
-  static String _text(XmlElement e) =>
-      e.descendantElements.where((x) => x.name.local == 't' && !_isPhonetic(x)).map((x) => x.innerText).join();
+  static String _text(XmlElement e) => e.descendantElements
+      .where((x) => x.name.local == 't' && !_isPhonetic(x))
+      .map((x) => x.innerText)
+      .join();
 
   static bool _isPhonetic(XmlElement t) => t.parentElement?.name.local == 'rPh';
 
@@ -140,6 +139,6 @@ class XlsxExtractor implements TextExtractor {
 
   /// Tırnaklı metin, renk ve yerel ayar kodları atıldıktan sonra gün ya da
   /// yıl harfi kalıyorsa tarihtir ("#,##0.00 [$₺-41F]" değildir).
-  static bool _isDateFormat(String code) => RegExp('[dyDY]')
-      .hasMatch(code.replaceAll(RegExp(r'"[^"]*"|\[[^\]]*\]|\\.'), ''));
+  static bool _isDateFormat(String code) =>
+      RegExp('[dyDY]').hasMatch(code.replaceAll(RegExp(r'"[^"]*"|\[[^\]]*\]|\\.'), ''));
 }

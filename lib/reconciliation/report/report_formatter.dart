@@ -74,7 +74,7 @@ class PlainTextReportFormatter {
     final date = e.date == null
         ? 'Tarihsiz  '
         : '${e.date!.day.toString().padLeft(2, '0')}.'
-            '${e.date!.month.toString().padLeft(2, '0')}.${e.date!.year}';
+              '${e.date!.month.toString().padLeft(2, '0')}.${e.date!.year}';
     final amount = e.debit > 0
         ? 'B ${TrAmountParser.format(e.debit)}'
         : 'A ${TrAmountParser.format(e.credit)}';

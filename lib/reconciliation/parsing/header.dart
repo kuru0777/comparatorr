@@ -1,7 +1,20 @@
 import 'turkish.dart';
 
 /// Ekstre başlığındaki sütun türleri.
-enum Field { date, docNo, description, debit, credit, amount, direction, balance, balanceDebit, balanceCredit, extra, ignore }
+enum Field {
+  date,
+  docNo,
+  description,
+  debit,
+  credit,
+  amount,
+  direction,
+  balance,
+  balanceDebit,
+  balanceCredit,
+  extra,
+  ignore,
+}
 
 const numericFields = {
   Field.debit, Field.credit, Field.amount, Field.balance, Field.balanceDebit, Field.balanceCredit, //

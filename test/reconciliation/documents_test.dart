@@ -68,13 +68,14 @@ void main() {
 
   test('Excel: tarih, tutar ve boş hücreler', () async {
     final f = write(
-        'ekstre.xlsx',
-        workbook([
-          ['ÖRNEK DAĞITIM A.Ş.'],
-          ['Tarih', 'Evrak No', 'Açıklama', 'Borç', 'Alacak', 'Bakiye'],
-          [DateTime(2024, 3, 1), 'FT-1', 'Satış & sevkıyat', 1250.5, null, 1250.5],
-          [DateTime(2024, 3, 5), 20240001, 'Havale', null, 1000, 250.5],
-        ]));
+      'ekstre.xlsx',
+      workbook([
+        ['ÖRNEK DAĞITIM A.Ş.'],
+        ['Tarih', 'Evrak No', 'Açıklama', 'Borç', 'Alacak', 'Bakiye'],
+        [DateTime(2024, 3, 1), 'FT-1', 'Satış & sevkıyat', 1250.5, null, 1250.5],
+        [DateTime(2024, 3, 5), 20240001, 'Havale', null, 1000, 250.5],
+      ]),
+    );
     final doc = await readDocument(f.path);
     final entries = AutoStatementParser().parse(doc.pages, LedgerSide.a);
     expect(entries.map((e) => e.date), [DateTime(2024, 3, 1), DateTime(2024, 3, 5)]);
@@ -97,8 +98,11 @@ void main() {
     expect(plain.report.matches, isEmpty);
     expect(plain.warnings.single, contains('aynı yönde'));
 
-    final mirrored = await const ReconciliationService()
-        .run(f.path, f.path, options: const ReconciliationOptions(sameDirection: true));
+    final mirrored = await const ReconciliationService().run(
+      f.path,
+      f.path,
+      options: const ReconciliationOptions(sameDirection: true),
+    );
     expect(mirrored.report.isFullyReconciled, isTrue);
     expect(mirrored.warnings, isEmpty);
   });
@@ -137,8 +141,10 @@ void main() {
       final fake = File('${dir.path}/tesseract.sh')
         ..writeAsStringSync('#!/bin/sh\necho "\$1" >> ${log.path}\nprintf "level\\n"\n');
       Process.runSync('chmod', ['+x', fake.path]);
-      final doc = await readDocument(_blankPng(dir).path,
-          ocr: OcrConfig(tesseractPath: fake.path, pdftoppmPath: 'yok-boyle-arac'));
+      final doc = await readDocument(
+        _blankPng(dir).path,
+        ocr: OcrConfig(tesseractPath: fake.path, pdftoppmPath: 'yok-boyle-arac'),
+      );
       expect(doc.pages.length, 1);
       expect(log.readAsLinesSync().length, 1);
     }, skip: Platform.isWindows);
@@ -146,22 +152,29 @@ void main() {
 
   test('taranmış sayfa görüntüleri sayısal sıralanır', () {
     final names = [1, 10, 11, 12, 2, 3, 9].map((i) => File('x/page-$i.png'));
-    expect(CliOcrExtractor.sortByPage([...names, File('x/not.txt')]).map((f) => f.path),
-        [1, 2, 3, 9, 10, 11, 12].map((i) => 'x/page-$i.png'));
+    expect(
+      CliOcrExtractor.sortByPage([...names, File('x/not.txt')]).map((f) => f.path),
+      [1, 2, 3, 9, 10, 11, 12].map((i) => 'x/page-$i.png'),
+    );
   });
 
   test('12 sayfalık taranmış ekstre doğru sırada okunur', () async {
     final source = rows(24);
     final text = write('metin.pdf', await statementPdf(source, rowsPerPage: 2));
     Process.runSync('pdftoppm', ['-r', '200', '-png', text.path, '${dir.path}/p']);
-    final scan = write('tarama.pdf', await imagePdf(CliOcrExtractor.sortByPage(dir.listSync().whereType<File>())));
+    final scan = write(
+      'tarama.pdf',
+      await imagePdf(CliOcrExtractor.sortByPage(dir.listSync().whereType<File>())),
+    );
 
     final doc = await readDocument(scan.path, ocr: const OcrConfig(dpi: 200));
     expect(doc.pages.map((p) => p.pageNumber), List.generate(12, (i) => i + 1));
     final entries = AutoStatementParser().parse(doc.pages, LedgerSide.a);
     expect(entries.map((e) => e.date), source.map((r) => const TrDateParser().parse(r.date)));
-    expect(entries.map((e) => TrAmountParser.format(e.absAmount)),
-        source.map((r) => r.debit.isEmpty ? r.credit : r.debit));
+    expect(
+      entries.map((e) => TrAmountParser.format(e.absAmount)),
+      source.map((r) => r.debit.isEmpty ? r.credit : r.debit),
+    );
     expect(entries.map((e) => e.debit > 0), source.map((r) => r.debit.isNotEmpty));
     expect(entries[1].description, contains('İş Bankası'));
     expect(entries.every((e) => e.source.ocrConfidence != null), isTrue);
@@ -169,20 +182,20 @@ void main() {
 
   group('dışa aktarma', () {
     ReconciliationReport big(int n) => ReconciliationReport(
-          matches: const [],
-          unmatchedA: [
-            for (var i = 0; i < n; i++)
-              LedgerEntry(
-                side: LedgerSide.a,
-                index: i,
-                date: DateTime(2024, 1, 1),
-                description: 'Şişli mağaza sevkıyatı ğüşıöç $i',
-                debit: 1000 + i,
-              ),
-          ],
-          unmatchedB: const [],
-          needsReview: const [],
-        );
+      matches: const [],
+      unmatchedA: [
+        for (var i = 0; i < n; i++)
+          LedgerEntry(
+            side: LedgerSide.a,
+            index: i,
+            date: DateTime(2024, 1, 1),
+            description: 'Şişli mağaza sevkıyatı ğüşıöç $i',
+            debit: 1000 + i,
+          ),
+      ],
+      unmatchedB: const [],
+      needsReview: const [],
+    );
 
     test('20 sayfayı aşan rapor PDF olur ve Türkçe harfler okunur', () async {
       final bytes = await PdfReportExporter(
@@ -213,9 +226,75 @@ void main() {
 
 /// 1x1 beyaz PNG.
 File _blankPng(Directory dir) => File('${dir.path}/bos.png')
-  ..writeAsBytesSync(Uint8List.fromList(const [
-    0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0x0D, 0x49, 0x48, 0x44, 0x52, 0, 0, 0, 1, 0, 0, 0, 1, //
-    8, 2, 0, 0, 0, 0x90, 0x77, 0x53, 0xDE, 0, 0, 0, 0x0C, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9C, 0x63, 0xF8, 0xFF, //
-    0xFF, 0x3F, 0, 5, 0xFE, 2, 0xFE, 0x0D, 0xEF, 0x46, 0xB8, 0, 0, 0, 0, 0x49, 0x45, 0x4E, 0x44, 0xAE, 0x42, //
-    0x60, 0x82,
-  ]));
+  ..writeAsBytesSync(
+    Uint8List.fromList(const [
+      0x89,
+      0x50,
+      0x4E,
+      0x47,
+      0x0D,
+      0x0A,
+      0x1A,
+      0x0A,
+      0,
+      0,
+      0,
+      0x0D,
+      0x49,
+      0x48,
+      0x44,
+      0x52,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      1, //
+      8,
+      2,
+      0,
+      0,
+      0,
+      0x90,
+      0x77,
+      0x53,
+      0xDE,
+      0,
+      0,
+      0,
+      0x0C,
+      0x49,
+      0x44,
+      0x41,
+      0x54,
+      0x78,
+      0x9C,
+      0x63,
+      0xF8,
+      0xFF, //
+      0xFF,
+      0x3F,
+      0,
+      5,
+      0xFE,
+      2,
+      0xFE,
+      0x0D,
+      0xEF,
+      0x46,
+      0xB8,
+      0,
+      0,
+      0,
+      0,
+      0x49,
+      0x45,
+      0x4E,
+      0x44,
+      0xAE,
+      0x42, //
+      0x60, 0x82,
+    ]),
+  );

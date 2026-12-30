@@ -4,17 +4,18 @@ publish_to: 'none'
 version: 1.0.0+1
 
 environment:
-  sdk: ^3.12.0
-  flutter: ">=3.44.0"
+  sdk: ^3.14.0
+  flutter: ">=3.47.0"
 
 dependencies:
-  archive: any
+  archive: ^4.8.3
   file_picker: ^13.6.3
   flutter:
     sdk: flutter
+  material_ui: ^1.14.0
   pdf: ^3.14.0
   syncfusion_flutter_pdf: ^36.1.32
-  xml: any
+  xml: ^7.4.0
 
 dev_dependencies:
   flutter_lints: ^6.0.0
@@ -26,3 +27,16 @@ flutter:
   assets:
     - assets/fonts/NotoSans-Regular.ttf
     - assets/fonts/NotoSans-Bold.ttf
+    - assets/licenses/
+    - samples/ornek_biz.txt
+    - samples/ornek_karsi.csv
+  fonts:
+    - family: Archivo
+      fonts:
+        - asset: assets/fonts/Archivo.ttf
+    - family: PhosphorBold
+      fonts:
+        - asset: assets/fonts/Phosphor-Bold.ttf
+    - family: PhosphorFill
+      fonts:
+        - asset: assets/fonts/Phosphor-Fill.ttf

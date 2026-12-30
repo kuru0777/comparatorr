@@ -94,17 +94,17 @@ class LedgerEntry {
 
   /// Aynı kaydı karşı tarafın gözünden yazar: borç ile alacak yer değişir.
   LedgerEntry mirrored() => LedgerEntry(
-        side: side,
-        index: index,
-        date: date,
-        documentNo: documentNo,
-        description: description,
-        debit: credit,
-        credit: debit,
-        balance: balance == null ? null : -balance!,
-        isOpening: isOpening,
-        source: source,
-      );
+    side: side,
+    index: index,
+    date: date,
+    documentNo: documentNo,
+    description: description,
+    debit: credit,
+    credit: debit,
+    balance: balance == null ? null : -balance!,
+    isOpening: isOpening,
+    source: source,
+  );
 
   @override
   String toString() =>

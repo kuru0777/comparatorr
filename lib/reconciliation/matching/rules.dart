@@ -33,15 +33,10 @@ class ExactDocumentNoRule implements MatchRule {
 
   @override
   List<Match> apply(MatchPool pool) => _pairByDocument(
-        pool,
-        accept: (a, b) => a.absAmount == b.absAmount,
-        build: (a, b) => Match(
-          entriesA: [a],
-          entriesB: [b],
-          kind: MatchKind.exactDocumentNo,
-          confidence: 1.0,
-        ),
-      );
+    pool,
+    accept: (a, b) => a.absAmount == b.absAmount,
+    build: (a, b) => Match(entriesA: [a], entriesB: [b], kind: MatchKind.exactDocumentNo, confidence: 1.0),
+  );
 }
 
 /// Kural 4: Belge numarası aynı ama tutar farklı. Eksik ya da yanlış girilmiş
@@ -54,18 +49,18 @@ class DocumentAmountMismatchRule implements MatchRule {
 
   @override
   List<Match> apply(MatchPool pool) => _pairByDocument(
-        pool,
-        // "1" ya da "HAVALE" gibi değerler belge kimliği değildir.
-        usable: (doc) => doc.length >= 3 && doc.contains(RegExp(r'\d')),
-        accept: (a, b) => a.absAmount != b.absAmount,
-        build: (a, b) => Match(
-          entriesA: [a],
-          entriesB: [b],
-          kind: MatchKind.amountMismatch,
-          confidence: 0.5,
-          note: 'Belge no aynı, tutar farklı',
-        ),
-      );
+    pool,
+    // "1" ya da "HAVALE" gibi değerler belge kimliği değildir.
+    usable: (doc) => doc.length >= 3 && doc.contains(RegExp(r'\d')),
+    accept: (a, b) => a.absAmount != b.absAmount,
+    build: (a, b) => Match(
+      entriesA: [a],
+      entriesB: [b],
+      kind: MatchKind.amountMismatch,
+      confidence: 0.5,
+      note: 'Belge no aynı, tutar farklı',
+    ),
+  );
 }
 
 List<Match> _pairByDocument(
@@ -135,14 +130,16 @@ class AmountDateToleranceRule implements MatchRule {
       used
         ..add(p.a)
         ..add(p.b);
-      matches.add(Match(
-        entriesA: [p.a],
-        entriesB: [p.b],
-        kind: MatchKind.amountAndDate,
-        // 0 gün -> 0.9, tolerans sınırı -> 0.6
-        confidence: toleranceDays == 0 ? 0.9 : 0.9 - 0.3 * (p.days / toleranceDays),
-        note: p.days == 0 ? null : 'Tarih farkı ${p.days} gün',
-      ));
+      matches.add(
+        Match(
+          entriesA: [p.a],
+          entriesB: [p.b],
+          kind: MatchKind.amountAndDate,
+          // 0 gün -> 0.9, tolerans sınırı -> 0.6
+          confidence: toleranceDays == 0 ? 0.9 : 0.9 - 0.3 * (p.days / toleranceDays),
+          note: p.days == 0 ? null : 'Tarih farkı ${p.days} gün',
+        ),
+      );
     }
     return matches..sort((x, y) => x.entriesA.first.index.compareTo(y.entriesA.first.index));
   }
@@ -165,7 +162,7 @@ class SumMatchRule implements MatchRule {
   bool exhausted = false;
 
   SumMatchRule({int maxParts = 3, this.windowDays = 45, this.stepBudget = 20000000})
-      : maxParts = maxParts.clamp(1, maxAllowedParts);
+    : maxParts = maxParts.clamp(1, maxAllowedParts);
 
   @override
   String get name => 'sum-match';
@@ -184,11 +181,7 @@ class SumMatchRule implements MatchRule {
     return [...forward, ..._oneToMany(remaining.b, remaining.a, aIsSingle: false)];
   }
 
-  List<Match> _oneToMany(
-    List<LedgerEntry> singles,
-    List<LedgerEntry> parts, {
-    required bool aIsSingle,
-  }) {
+  List<Match> _oneToMany(List<LedgerEntry> singles, List<LedgerEntry> parts, {required bool aIsSingle}) {
     final matches = <Match>[];
     final usedParts = <LedgerEntry>{};
     // Gün numaraları bir kez hesaplanır; iç döngü yalnızca tam sayı karşılaştırır.
@@ -221,15 +214,17 @@ class SumMatchRule implements MatchRule {
       final combo = found.first;
       usedParts.addAll(combo);
       final ambiguous = found.length > 1;
-      matches.add(Match(
-        entriesA: aIsSingle ? [single] : combo,
-        entriesB: aIsSingle ? combo : [single],
-        kind: MatchKind.sum,
-        confidence: ambiguous ? 0.5 : 0.7,
-        note: ambiguous
-            ? '${combo.length} parça toplamı, başka bileşimler de tutuyor'
-            : '${combo.length} parça toplamı',
-      ));
+      matches.add(
+        Match(
+          entriesA: aIsSingle ? [single] : combo,
+          entriesB: aIsSingle ? combo : [single],
+          kind: MatchKind.sum,
+          confidence: ambiguous ? 0.5 : 0.7,
+          note: ambiguous
+              ? '${combo.length} parça toplamı, başka bileşimler de tutuyor'
+              : '${combo.length} parça toplamı',
+        ),
+      );
     }
     return matches;
   }

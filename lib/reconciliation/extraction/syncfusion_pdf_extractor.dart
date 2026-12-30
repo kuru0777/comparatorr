@@ -72,8 +72,15 @@ class SyncfusionPdfTextExtractor implements TextExtractor {
       if (at < 0) {
         if (out.isEmpty) continue;
         final p = out.last;
-        out.add(PositionedWord(
-            text: chars[c], left: p.right, right: p.right + (p.right - p.left), top: p.top, bottom: p.bottom));
+        out.add(
+          PositionedWord(
+            text: chars[c],
+            left: p.right,
+            right: p.right + (p.right - p.left),
+            top: p.top,
+            bottom: p.bottom,
+          ),
+        );
         continue;
       }
       final glyph = glyphs[at];

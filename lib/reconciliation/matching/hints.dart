@@ -32,8 +32,7 @@ void _fill(
   List<LedgerEntry> other,
   Iterable<LedgerEntry> otherMatched,
 ) {
-  Map<Object, List<LedgerEntry>> index(
-      Iterable<LedgerEntry> list, Object? Function(LedgerEntry) key) {
+  Map<Object, List<LedgerEntry>> index(Iterable<LedgerEntry> list, Object? Function(LedgerEntry) key) {
     final out = <Object, List<LedgerEntry>>{};
     for (final e in list) {
       final k = key(e);
@@ -59,13 +58,15 @@ void _fill(
     }
     final sameSign = _nearest(e, otherOpen[e.netAmount]);
     if (sameSign != null) {
-      hints[e] = UnmatchedHint('Karşı taraf aynı tutarı aynı yöne yazmış', sameSign);
+      hints[e] = UnmatchedHint('Aynı tutar iki ekstrede de aynı yöne yazılmış', sameSign);
       continue;
     }
     final far = _nearest(e, otherOpen[-e.netAmount]);
     if (far != null && e.date != null && far.date != null) {
       hints[e] = UnmatchedHint(
-          'Karşıda aynı tutar ${daysBetween(e.date!, far.date!)} gün arayla var', far);
+        'Aynı tutar diğer ekstrede ${daysBetween(e.date!, far.date!)} gün arayla var',
+        far,
+      );
     }
   }
 }

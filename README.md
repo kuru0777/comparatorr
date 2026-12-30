@@ -1,93 +1,107 @@
-# Text Extract Comparator
+<img src="assets/logo.svg" width="72" alt="">
 
-The **Text Extract Comparator** is a powerful desktop application built with Flutter, designed to extract text from PDF documents and compare their contents. This tool enables users to easily analyze differences and similarities between multiple text sources, making it ideal for tasks such as document review, content verification, and textual analysis.
+# comparatorr
 
-## Features
+İki cari hesap ekstresini kayıt kayıt eşleştiren ve iki belge arasındaki farkı kelime kelime gösteren Windows
+uygulaması. Belgeler bilgisayarından çıkmaz.
 
-- **Text Extraction:** Efficiently extracts text from PDF files.
-- **Content Comparison:** Compares extracted texts side by side for quick analysis.
-- **User-Friendly Interface:** Intuitive UI for seamless navigation and interaction.
-- **Cross-Platform Compatibility:** Works on Windows with a responsive design.
+![Karşılıksız kayıtlar](docs/karsiliksiz.png)
 
-## Usage
+## Kurulum
 
-To use the application, simply upload the PDF documents you wish to compare. The extracted text will be displayed in a clear format, allowing you to review any differences or similarities between the texts.
+[Kurulum dosyasını indir](https://github.com/kuru0777/comparatorr/raw/main/installers/comparator.exe) ve çalıştır.
+Windows 10 ya da 11, 64 bit. Yönetici parolası yoksa "yalnızca benim için kur" seçilebilir. Kurulum dosyası dijital
+imzalı olmadığı için Windows "bilinmeyen yayımcı" uyarısı verebilir.
 
-## Mutabakat (Cari Hesap Eşleştirme)
+## Cari mutabakat
 
-Uygulama artık iki cari hesap ekstresini **kayıt bazında** eşleştirip mutabakat raporu üretir.
-Ana ekrandaki **"Mutabakat Yap"** düğmesi ile açılır.
+1. Kendi ekstreni ve karşı tarafınkini seç. Dosya türleri farklı olabilir.
+2. **Eşleştir**'e bas.
+3. **Karşılıksız** ve **Tutar farkı** sekmelerindeki kalemleri açıkla, gerekirse iki taraftan seçip elle bağla.
+4. Raporu PDF, CSV ya da metin olarak kaydet.
 
-### Desteklenen girdiler
+İki ekstreyi birlikte seçip uygulama simgesinin üstüne bırakmak da eşleştirmeyi başlatır. Denemek için
+**Örnek ekstrelerle dene** düğmesi uydurma iki ekstre açar.
 
-| Tür | Uzantı | Nasıl okunur |
-|-----|--------|--------------|
-| Metin katmanlı PDF | `.pdf` | Doğrudan (Syncfusion) |
-| Taranmış PDF / görüntü | `.pdf`, `.png`, `.jpg`, `.tif` | OCR (Tesseract + Poppler, aşağıya bakın) |
-| Metin / CSV dışa aktarımı | `.txt`, `.csv`, `.tsv` | Doğrudan |
+![Eşleşen kayıtlar](docs/eslesen.png)
 
-Sütun düzeni otomatik tanınır. Bilinen düzenler:
+### Okunan dosyalar
 
-- `Tarih  Belge No  Açıklama  Borç  Alacak  [Bakiye]`
-- `Tarih  Açıklama  Borç  Alacak  [Bakiye]`
-- `Tarih  Açıklama  Belge No  Borç  Alacak  [Bakiye]`
-- `Tarih  Belge No  Açıklama  Tutar  B/A`
-- Başlıklı CSV (`;`, `,`, sekme veya `|` ayraçlı; sütun sırası başlıktan okunur)
+| Tür | Uzantı | Not |
+|---|---|---|
+| PDF | `.pdf` | Metni seçilebilen PDF. Sütunlar başlığın sayfadaki yerinden tanınır; boş borç/alacak hücresi karışmaz. |
+| Excel | `.xlsx`, `.xlsm` | Eski `.xls` önce `.xlsx` olarak kaydedilmeli. |
+| CSV, metin | `.csv`, `.tsv`, `.txt` | UTF-8, UTF-16, Windows-1254 ve CP857 (eski DOS programları) kendiliğinden tanınır. |
+| Taranmış belge | `.pdf`, `.png`, `.jpg`, `.tif`, `.bmp` | [OCR araçları](#taranmış-belgeler) gerekir. |
 
-Yeni bir düzen eklemek için `lib/reconciliation/parsing/templates.dart` dosyasına bir şablon eklemek yeterlidir.
+Ekstrede tarih sütunu ve borç/alacak (ya da tutar) sütunu bulunmalıdır. Kayda çevrilemeyen satır varsa uygulama
+sayısını söyler, sessizce atlamaz.
 
-### Eşleştirme kuralları (sırayla)
+### Eşleştirme kuralları
 
-1. **Belge No** – belge numarası ve tutar birebir aynı, yönler zıt (bizde borç, karşıda alacak).
-2. **Tutar + Tarih** – tutar aynı, tarih farkı tolerans içinde (varsayılan 5 gün). Birden fazla aday varsa en yakın tarih seçilir.
-3. **Parçalı toplam** – bir taraftaki tek kayıt, diğer taraftaki en fazla N kaydın toplamı (varsayılan 3 parça, 45 gün pencere).
-4. **Elle** – kalan kayıtları listelerden işaretleyip "Elle eşleştir" ile bağlayabilirsiniz. Yanlış eşleşmeler "Eşleşmeyi boz" ile geri alınır.
+Sırayla uygulanır, her kayıt bir kez kullanılır:
 
-Rapor; eşleşenleri, yalnızca bir tarafta olan kayıtları, bakiye farkını ve OCR güveni düşük kayıtları gösterir. **TXT, CSV (Excel) ve PDF** olarak kaydedilebilir.
+1. **Devir:** iki ekstrenin dönem başı bakiyesi aynı.
+2. **Belge no:** numara ve tutar aynı, yönler ters (bizde borç, karşıda alacak).
+3. **Tutar ve tarih:** tutar aynı, tarih farkı tolerans içinde (varsayılan 5 gün). En yakın tarihten başlanır.
+4. **Parçalı toplam:** tek kayıt, karşıdaki birkaç kaydın toplamı (varsayılan en çok 3 parça, 45 gün içinde).
+   Birden fazla bileşim tutuyorsa eşleşme "başka bileşim de var" diye işaretlenir.
+5. **Tutar farkı:** belge no aynı, tutar farklı. Mutabık sayılmaz, fark gösterilir.
 
-Denemek için `samples/` klasöründeki örnek ekstreleri seçebilirsiniz.
+Karşılıksız kalan kayıtlarda olası sebep de yazar: mükerrer kayıt, aynı yöne yazılmış tutar ya da tarih toleransını
+aşan aynı tutar.
 
-### OCR kurulumu (taranmış belgeler için)
+## Belge farkı
 
-OCR isteğe bağlıdır ve iki ücretsiz araca dayanır; belgeler makineden dışarı çıkmaz.
+Sözleşme, teklif ya da raporun iki sürümünü karşılaştırır. Değişen kelimeler sarıyla işaretlenir, F3 sonraki farka
+gider. Fark listesi ve belgelerin metni `.txt` olarak kaydedilebilir.
 
-1. **Tesseract** – Windows için: <https://github.com/UB-Mannheim/tesseract/wiki>. Kurulumda **Turkish** dil paketini seçin (`tur`).
-2. **Poppler** (`pdftoppm`) – Windows için: <https://github.com/oschwartz10612/poppler-windows/releases>. Arşivi açıp `Library\bin` klasörünü PATH'e ekleyin.
+![Belge farkı](docs/belge-farki.png)
 
-Uygulamada "Taranmış belgeler için OCR" anahtarını açın. Araçlar PATH'te değilse tam yollarını ilgili alanlara yazın
-(ör. `C:\Program Files\Tesseract-OCR\tesseract.exe`).
+## Taranmış belgeler
 
-### Geliştirici notları
+İsteğe bağlıdır ve iki ücretsiz araca dayanır:
 
-Motor `lib/reconciliation/` altında, arayüzden bağımsız saf Dart'tır:
+1. **Tesseract:** [UB Mannheim Windows kurulumu](https://github.com/UB-Mannheim/tesseract/wiki). Kurarken
+   **Turkish** dil paketini işaretle.
+2. **Poppler:** [Windows arşivi](https://github.com/oschwartz10612/poppler-windows/releases). `C:\poppler` klasörüne aç.
+
+Uygulamanın **Ayarlar** sayfası ikisini de kendiliğinden arar ve bulduğunu gösterir. Başka yerdeyse **Yerini göster**
+ile seç. Düşük güvenle okunan kayıtlar ayrı bir sekmede aslıyla kontrol edilmek üzere listelenir.
+
+## Geliştirme
+
+Flutter 3.47 ya da üstü gerekir.
 
 ```
-extraction/   belgeyi sayfa sayfa metne çevirir (metin katmanı, OCR, düz metin)
-parsing/      satırları kayıtlara ayrıştırır (normalizasyon, şablonlar, CSV, otomatik seçim)
-matching/     kural zinciri ve eşleştirme motoru
-report/       metin, CSV ve PDF çıktıları
-reconciliation_service.dart   tüm akışı ayrı bir isolate'te çalıştırır
+flutter pub get
+flutter test
+flutter build windows --release
+iscc installers\desktop_inno_script.iss
 ```
 
-Testler: `flutter test`
+Her PR'da `.github/workflows/windows.yml` testleri çalıştırır, Windows kurulum dosyasını derler, kurup açar ve
+ekran görüntüsünü alır. Kurulum dosyası çalışmanın çıktılarından indirilebilir.
 
-## Installation
+```
+lib/reconciliation/   mutabakat motoru, arayüzden bağımsız
+  extraction/         belgeyi sayfa sayfa metne ve kelime konumlarına çevirir
+  parsing/            satırları kayda çevirir, en tutarlı ayrıştırıcıyı seçer
+  matching/           kural zinciri ve karşılıksız kayıt sebepleri
+  report/             PDF, CSV ve metin raporu
+lib/compare/          satır ve kelime farkı
+lib/screens/          ekranlar ve durumları
+lib/app/              tema, ikonlar, logo, ayarlar
+tool/                 simge üretimi ve ekran görüntüleri
+```
 
-To install the Text Extract Comparator application on your local machine, follow these steps:
+Yeni bir ekstre düzeni için çoğu zaman bir şey yapmak gerekmez. Başlığı olmayan özel bir döküm için
+`lib/reconciliation/parsing/templates.dart` dosyasına şablon eklenir.
 
-1. Download the installer from the following link:
-   [Download Text Extract Comparator](https://github.com/kuru0777/comparatorr/blob/main/installers/comparator.exe)
+## Lisans
 
-2. Once the download is complete, locate the downloaded file (`comparator.exe`) on your computer.
+Kod MIT lisanslıdır. Birlikte gelen parçalar:
 
-3. Double-click the installer to start the installation process.
-
-4. Follow the on-screen instructions to complete the installation.
-
-5. After installation, you can launch the application from your desktop or start menu.
-
-Now you are ready to use the Text Extract Comparator!
-
----
-
-Feel free to modify any part of it to better fit your project!
+- **Syncfusion Flutter PDF** ücretsiz Community lisansını yıllık geliri 1 milyon doların ve geliştirici sayısı
+  5'in altındaki kuruluşlara verir. Üstündeki kuruluşların ticari lisans alması gerekir.
+- **Archivo** ve **Noto Sans** yazı tipleri SIL Open Font License 1.1, **Phosphor Icons** MIT.

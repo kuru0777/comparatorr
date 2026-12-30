@@ -7,16 +7,19 @@ void main() {
 
   test('genel Türkçe ekstre düzenini ayrıştırır', () {
     final pages = [
-      PageText(pageNumber: 1, lines: [
-        'CARİ HESAP EKSTRESİ',
-        'Tarih       Belge No   Açıklama              Borç        Alacak      Bakiye',
-        '-----------------------------------------------------------------------',
-        '01.03.2024  FT-001     Satış faturası        1.250,00    -           1.250,00 B',
-        '05.03.2024  DK-77      Havale                -           1.250,00    0,00',
-        '10.03.2024  FT-002     Satış faturası        3.000,00    0,00        3.000,00 B',
-        '            uzun açıklama devamı',
-        'Genel Toplam                                4.250,00    1.250,00',
-      ]),
+      PageText(
+        pageNumber: 1,
+        lines: [
+          'CARİ HESAP EKSTRESİ',
+          'Tarih       Belge No   Açıklama              Borç        Alacak      Bakiye',
+          '-----------------------------------------------------------------------',
+          '01.03.2024  FT-001     Satış faturası        1.250,00    -           1.250,00 B',
+          '05.03.2024  DK-77      Havale                -           1.250,00    0,00',
+          '10.03.2024  FT-002     Satış faturası        3.000,00    0,00        3.000,00 B',
+          '            uzun açıklama devamı',
+          'Genel Toplam                                4.250,00    1.250,00',
+        ],
+      ),
     ];
 
     final entries = parser.parse(pages, LedgerSide.a);
@@ -38,9 +41,7 @@ void main() {
 
   test('alacak bakiyesi negatif okunur', () {
     final pages = [
-      PageText(pageNumber: 1, lines: [
-        '01.03.2024  DK-1  Ödeme  -  500,00  500,00 A',
-      ]),
+      PageText(pageNumber: 1, lines: ['01.03.2024  DK-1  Ödeme  -  500,00  500,00 A']),
     ];
     final entries = parser.parse(pages, LedgerSide.b);
     expect(entries.single.balance, -50000);
@@ -48,11 +49,7 @@ void main() {
 
   test('OCR güveni kayda taşınır', () {
     final pages = [
-      PageText(
-        pageNumber: 3,
-        ocrConfidence: 0.6,
-        lines: ['01.03.2024  X  Açıklama  10,00  -'],
-      ),
+      PageText(pageNumber: 3, ocrConfidence: 0.6, lines: ['01.03.2024  X  Açıklama  10,00  -']),
     ];
     final entries = parser.parse(pages, LedgerSide.a);
     expect(entries.single.source.ocrConfidence, 0.6);

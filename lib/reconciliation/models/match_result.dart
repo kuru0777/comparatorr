@@ -24,13 +24,13 @@ enum MatchKind {
 /// Kuralın ekranda ve raporlarda görünen adı.
 extension MatchKindLabel on MatchKind {
   String get label => switch (this) {
-        MatchKind.opening => 'Devir',
-        MatchKind.exactDocumentNo => 'Belge no',
-        MatchKind.amountAndDate => 'Tutar ve tarih',
-        MatchKind.sum => 'Parçalı toplam',
-        MatchKind.amountMismatch => 'Tutar farkı',
-        MatchKind.manual => 'Elle',
-      };
+    MatchKind.opening => 'Devir',
+    MatchKind.exactDocumentNo => 'Belge no',
+    MatchKind.amountAndDate => 'Tutar ve tarih',
+    MatchKind.sum => 'Parçalı toplam',
+    MatchKind.amountMismatch => 'Tutar farkı',
+    MatchKind.manual => 'Elle',
+  };
 }
 
 /// A ve B tarafından bir veya daha fazla kaydın birbirine bağlanması.

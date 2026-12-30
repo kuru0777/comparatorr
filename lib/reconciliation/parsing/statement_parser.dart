@@ -48,8 +48,12 @@ bool isAmountLike(String token) => _amountToken.hasMatch(token);
 
 /// Tarihsiz devir satırından açılış kaydı üretir. Bakiye sütunu genelde tek
 /// tutardır; birden fazlaysa sonuncusu bakiyedir.
-LedgerEntry? openingFromLine(String line, LedgerSide side, EntrySource source,
-    {TrAmountParser amounts = const TrAmountParser()}) {
+LedgerEntry? openingFromLine(
+  String line,
+  LedgerSide side,
+  EntrySource source, {
+  TrAmountParser amounts = const TrAmountParser(),
+}) {
   if (!isOpeningText(line)) return null;
   final found = RegExp(r'(\(?-?[\d.]*\d[.,]\d{2}\)?)\s*(?:TL|₺)?\s*\(?([BA])?\)?(?=\s|$|\))')
       .allMatches(line)
@@ -191,18 +195,20 @@ class EntryCollector {
     required EntrySource source,
   }) {
     final doc = documentNo?.trim();
-    list.add(LedgerEntry(
-      side: side,
-      index: list.length,
-      date: date,
-      documentNo: doc == null || doc.isEmpty || doc == '-' ? null : doc,
-      description: description,
-      debit: debit,
-      credit: credit,
-      balance: balance,
-      isOpening: list.isEmpty && isOpeningText(description),
-      source: source,
-    ));
+    list.add(
+      LedgerEntry(
+        side: side,
+        index: list.length,
+        date: date,
+        documentNo: doc == null || doc.isEmpty || doc == '-' ? null : doc,
+        description: description,
+        debit: debit,
+        credit: credit,
+        balance: balance,
+        isOpening: list.isEmpty && isOpeningText(description),
+        source: source,
+      ),
+    );
     _open = true;
   }
 
@@ -210,16 +216,18 @@ class EntryCollector {
   /// "devreden" satırları sayfa geçişidir, sayılmaz.
   bool addOpening({required int debit, required int credit, required EntrySource source}) {
     if (list.isNotEmpty || (debit == 0) == (credit == 0)) return false;
-    list.add(LedgerEntry(
-      side: side,
-      index: 0,
-      description: 'Devir',
-      debit: debit,
-      credit: credit,
-      balance: debit - credit,
-      isOpening: true,
-      source: source,
-    ));
+    list.add(
+      LedgerEntry(
+        side: side,
+        index: 0,
+        description: 'Devir',
+        debit: debit,
+        credit: credit,
+        balance: debit - credit,
+        isOpening: true,
+        source: source,
+      ),
+    );
     return true;
   }
 
