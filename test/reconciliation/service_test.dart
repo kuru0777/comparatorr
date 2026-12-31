@@ -4,7 +4,7 @@ import 'package:comparatorr/reconciliation/models/match_result.dart';
 import 'package:comparatorr/reconciliation/reconciliation_service.dart';
 import 'package:comparatorr/reconciliation/report/csv_exporter.dart';
 import 'package:comparatorr/reconciliation/report/report_formatter.dart';
-import 'package:test/test.dart';
+import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   final a = File('samples/ekstre_a_bizim.txt').absolute.path;
@@ -65,7 +65,7 @@ void main() {
 
     final txt = const PlainTextReportFormatter().format(result.report);
     expect(txt, contains('MUTABIK DEĞİL'));
-    expect(txt, contains('[TOPLAM %70] (2 parça toplamı)'));
+    expect(txt, contains('[Parçalı toplam %70] (2 parça toplamı)'));
   });
 
   test('tanınmayan düzen için uyarı üretir', () async {

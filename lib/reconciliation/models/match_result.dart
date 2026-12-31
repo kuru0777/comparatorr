@@ -2,6 +2,9 @@ import 'ledger_entry.dart';
 
 /// Eşleşmenin hangi kuralla kurulduğu.
 enum MatchKind {
+  /// İki tarafın devir bakiyesi aynı.
+  opening,
+
   /// Belge no + tutar birebir aynı.
   exactDocumentNo,
 
@@ -11,8 +14,23 @@ enum MatchKind {
   /// Bir taraftaki tek kayıt, diğer taraftaki birden fazla kaydın toplamı.
   sum,
 
+  /// Belge no aynı, tutar farklı. Eşleşme değil, açıklanacak bir farktır.
+  amountMismatch,
+
   /// Kullanıcı elle eşleştirdi.
   manual,
+}
+
+/// Kuralın ekranda ve raporlarda görünen adı.
+extension MatchKindLabel on MatchKind {
+  String get label => switch (this) {
+    MatchKind.opening => 'Devir',
+    MatchKind.exactDocumentNo => 'Belge no',
+    MatchKind.amountAndDate => 'Tutar ve tarih',
+    MatchKind.sum => 'Parçalı toplam',
+    MatchKind.amountMismatch => 'Tutar farkı',
+    MatchKind.manual => 'Elle',
+  };
 }
 
 /// A ve B tarafından bir veya daha fazla kaydın birbirine bağlanması.
@@ -39,11 +57,16 @@ class Match {
     this.note,
   }) : assert(entriesA.length > 0 && entriesB.length > 0);
 
-  int get totalA => entriesA.fold(0, (s, e) => s + e.absAmount);
-  int get totalB => entriesB.fold(0, (s, e) => s + e.absAmount);
+  /// Tarafların net toplamı (borç - alacak), kuruş.
+  int get netA => entriesA.fold(0, (s, e) => s + e.netAmount);
+  int get netB => entriesB.fold(0, (s, e) => s + e.netAmount);
 
-  /// Eşleşme içi tutar farkı. Tam eşleşmede 0 olmalı.
-  int get difference => totalA - totalB;
+  /// Eşleşme içi fark. Bizim borcumuz karşının alacağı olduğu için işaretler
+  /// toplanır; tam eşleşmede 0 olur. Tüm farkların ve karşılıksız kayıtların
+  /// toplamı bakiye farkını verir.
+  int get difference => netA + netB;
+
+  bool get isBalanced => difference == 0;
 
   @override
   String toString() =>

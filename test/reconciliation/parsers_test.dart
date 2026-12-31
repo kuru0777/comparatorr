@@ -4,34 +4,32 @@ import 'package:comparatorr/reconciliation/parsing/auto_parser.dart';
 import 'package:comparatorr/reconciliation/parsing/delimited_parser.dart';
 import 'package:comparatorr/reconciliation/parsing/statement_parser.dart';
 import 'package:comparatorr/reconciliation/parsing/templates.dart';
-import 'package:test/test.dart';
+import 'package:flutter_test/flutter_test.dart';
 
 PageText page(List<String> lines) => PageText(pageNumber: 1, lines: lines);
 
 void main() {
   group('şablonlar', () {
     test('belge no sütunu olmayan düzen', () {
-      final entries = TemplateStatementParser(StatementTemplates.withoutDocumentNo)
-          .parse([page(['02.03.2024  Satış faturası  1.000,00  -  1.000,00 B'])], LedgerSide.a);
+      final entries = TemplateStatementParser(StatementTemplates.withoutDocumentNo).parse([
+        page(['02.03.2024  Satış faturası  1.000,00  -  1.000,00 B']),
+      ], LedgerSide.a);
       expect(entries.single.documentNo, isNull);
       expect(entries.single.description, 'Satış faturası');
       expect(entries.single.debit, 100000);
     });
 
     test('belge no açıklamadan sonra', () {
-      final entries = TemplateStatementParser(StatementTemplates.documentNoAfterDescription)
-          .parse([page(['02.03.2024  Satış faturası  FT-1001  1.000,00  -'])], LedgerSide.a);
+      final entries = TemplateStatementParser(StatementTemplates.documentNoAfterDescription).parse([
+        page(['02.03.2024  Satış faturası  FT-1001  1.000,00  -']),
+      ], LedgerSide.a);
       expect(entries.single.documentNo, 'FT-1001');
       expect(entries.single.description, 'Satış faturası');
     });
 
     test('tek tutar sütunu ve yön harfi', () {
-      final entries = TemplateStatementParser(StatementTemplates.singleAmountWithDirection)
-          .parse([
-        page([
-          '02.03.2024  FT-1  Fatura  1.000,00  B',
-          '03.03.2024  DK-2  Ödeme   1.000,00  A',
-        ])
+      final entries = TemplateStatementParser(StatementTemplates.singleAmountWithDirection).parse([
+        page(['02.03.2024  FT-1  Fatura  1.000,00  B', '03.03.2024  DK-2  Ödeme   1.000,00  A']),
       ], LedgerSide.a);
       expect(entries.length, 2);
       expect(entries[0].debit, 100000);
@@ -46,7 +44,7 @@ void main() {
           'Açıklama;Tarih;Alacak;Borç;Belge No',
           '"Alış; iade";05.03.2024;250,00;;FT-9',
           'Ödeme;06.03.2024;;250,00;HV-1',
-        ])
+        ]),
       ], LedgerSide.b);
       expect(entries.length, 2);
       expect(entries[0].description, 'Alış; iade');
@@ -68,11 +66,7 @@ void main() {
     test('en çok kayıt üreten ayrıştırıcıyı seçer', () {
       final parser = AutoStatementParser();
       final entries = parser.parse([
-        page([
-          'Tarih;Belge No;Açıklama;Borç;Alacak',
-          '01.03.2024;F1;a;10,00;',
-          '02.03.2024;F2;b;;10,00',
-        ])
+        page(['Tarih;Belge No;Açıklama;Borç;Alacak', '01.03.2024;F1;a;10,00;', '02.03.2024;F2;b;;10,00']),
       ], LedgerSide.a);
       expect(entries.length, 2);
       expect(parser.lastAttempt?.parserName, 'delimited');
@@ -89,7 +83,8 @@ void main() {
 
   group('CliOcrExtractor.parseTsv', () {
     test('kelimeleri satırlara gruplar ve güveni hesaplar', () {
-      const tsv = 'level\tpage_num\tblock_num\tpar_num\tline_num\tword_num\tleft\ttop\twidth\theight\tconf\ttext\n'
+      const tsv =
+          'level\tpage_num\tblock_num\tpar_num\tline_num\tword_num\tleft\ttop\twidth\theight\tconf\ttext\n'
           '1\t1\t0\t0\t0\t0\t0\t0\t100\t100\t-1\t\n'
           '5\t1\t1\t1\t1\t1\t0\t0\t10\t10\t90\t01.03.2024\n'
           '5\t1\t1\t1\t1\t2\t0\t0\t10\t10\t80\tFT-1\n'

@@ -1,5 +1,5 @@
 import 'package:comparatorr/reconciliation/parsing/normalizers.dart';
-import 'package:test/test.dart';
+import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   const amounts = TrAmountParser();
@@ -27,6 +27,9 @@ void main() {
 
     test('İngilizce ondalık', () {
       expect(amounts.parse('1234.56'), 123456);
+      expect(amounts.parse('1,234.56'), 123456);
+      expect(amounts.parse('12,345,678.90'), 1234567890);
+      expect(amounts.parse('1234.5'), 123450);
     });
 
     test('OCR karakter düzeltmesi', () {

@@ -1,6 +1,7 @@
+import 'dart:convert';
 import 'dart:io';
 
-import '../parsing/statement_parser.dart';
+import '../models/page_text.dart';
 import 'text_extractor.dart';
 
 /// OCR ayarları. Kullanıcı makinesindeki Tesseract ve Poppler yollarını tutar.
@@ -27,93 +28,115 @@ class OcrConfig {
 
 /// Harici araçlarla OCR yapan çıkarıcı.
 ///
-/// Neden harici araç: Masaüstünde (Windows/Linux/macOS) çalışan olgun bir
-/// Flutter OCR eklentisi yok; ML Kit yalnızca mobilde çalışır. Tesseract ve
-/// Poppler açık kaynak, ücretsiz ve Windows kurulumları hazırdır. Belgeler
-/// makineden dışarı çıkmaz.
+/// Neden harici araç: Tesseract ve Poppler açık kaynak ve ücretsizdir,
+/// Windows kurulumları hazırdır ve belgeler makineden dışarı çıkmaz.
 ///
-/// Akış: PDF → `pdftoppm` ile sayfa başına PNG → `tesseract --tsv` ile satır
-/// metni ve kelime güven puanları → [PageText]. Görüntü dosyaları (png/jpg)
-/// doğrudan Tesseract'a verilir.
-class CliOcrExtractor implements TextExtractor {
+/// Akış: PDF sayfası → `pdftoppm` ile PNG → `tesseract tsv` ile kelimeler,
+/// konumları ve güven puanları → [PageText]. Görüntü dosyaları (png/jpg)
+/// doğrudan Tesseract'a verilir; onlar için Poppler gerekmez. Araçlar ancak
+/// kullanılacakları anda aranır.
+class CliOcrExtractor implements PageExtractor {
   final OcrConfig config;
 
   const CliOcrExtractor({this.config = const OcrConfig()});
 
-  /// Araçlar kurulu mu? Kurulu değilse hangi aracın eksik olduğunu döner.
-  static Future<String?> checkTools(OcrConfig config) async {
+  /// Aracın sürüm satırı; çalıştırılamıyorsa null. Ayarlar ekranı kullanır.
+  static Future<String?> probe(String executable, List<String> args) async {
     try {
-      final t = await Process.run(config.tesseractPath, ['--version']);
-      if (t.exitCode != 0) return 'tesseract çalıştırılamadı';
-    } catch (_) {
-      return 'tesseract bulunamadı (${config.tesseractPath})';
+      final r = await Process.run(executable, args);
+      if (r.exitCode != 0) return null;
+      // pdftoppm sürümünü stderr'e yazar.
+      final out = '${r.stdout}'.trim().isEmpty ? '${r.stderr}' : '${r.stdout}';
+      return out.trim().split('\n').first.trim();
+    } on ProcessException {
+      return null;
     }
-    try {
-      final p = await Process.run(config.pdftoppmPath, ['-v']);
-      // pdftoppm -v sürümü stderr'e yazar ve 0 ile çıkar.
-      if (p.exitCode != 0) return 'pdftoppm çalıştırılamadı';
-    } catch (_) {
-      return 'pdftoppm bulunamadı (${config.pdftoppmPath})';
-    }
-    return null;
   }
+
+  static Future<String?> probeTesseract(OcrConfig c) => probe(c.tesseractPath, ['--version']);
+  static Future<String?> probePdftoppm(OcrConfig c) => probe(c.pdftoppmPath, ['-v']);
 
   @override
   Stream<PageText> extract(String filePath) async* {
-    final lower = filePath.toLowerCase();
-    if (lower.endsWith('.pdf')) {
-      yield* _extractPdf(filePath);
-    } else {
+    if (!filePath.toLowerCase().endsWith('.pdf')) {
       yield await _ocrImage(filePath, pageNumber: 1);
+      return;
     }
+    yield* _withRender(filePath, const [], (images) async* {
+      for (final img in images) {
+        yield await _ocrImage(img.path, pageNumber: pageNumberOf(img.path));
+      }
+    });
   }
 
-  Stream<PageText> _extractPdf(String filePath) async* {
+  @override
+  Future<PageText> extractPage(String filePath, int pageNumber) {
+    return _withRender(filePath, ['-f', '$pageNumber', '-l', '$pageNumber'], (images) async* {
+      if (images.isEmpty) throw OcrException('$pageNumber. sayfa görüntüye çevrilemedi.');
+      yield await _ocrImage(images.first.path, pageNumber: pageNumber);
+    }).first;
+  }
+
+  Stream<PageText> _withRender(
+    String filePath,
+    List<String> range,
+    Stream<PageText> Function(List<File> images) read,
+  ) async* {
     final tmp = await Directory.systemTemp.createTemp('comparatorr_ocr_');
     try {
       final prefix = '${tmp.path}${Platform.pathSeparator}page';
-      final result = await Process.run(config.pdftoppmPath, [
-        '-r',
-        '${config.dpi}',
-        '-png',
-        filePath,
-        prefix,
-      ]);
-      if (result.exitCode != 0) {
-        throw OcrException('pdftoppm hata verdi: ${result.stderr}');
-      }
-
-      final images = tmp
-          .listSync()
-          .whereType<File>()
-          .where((f) => f.path.toLowerCase().endsWith('.png'))
-          .toList()
-        ..sort((a, b) => a.path.compareTo(b.path));
-
-      var pageNo = 0;
-      for (final img in images) {
-        pageNo++;
-        yield await _ocrImage(img.path, pageNumber: pageNo);
-      }
+      final args = ['-r', '${config.dpi}', ...range, '-png', filePath, prefix];
+      await _run(config.pdftoppmPath, args, 'Poppler (pdftoppm)');
+      yield* read(sortByPage(tmp.listSync().whereType<File>()));
     } finally {
       try {
         await tmp.delete(recursive: true);
-      } catch (_) {
+      } on FileSystemException {
         // Geçici dizin silinemezse akışı bozma.
       }
     }
   }
 
+  /// `page-2.png`, `page-10.png` adlarını sayfa numarasına göre sıralar.
+  /// Alfabetik sıra 10. sayfayı 2. sayfanın önüne koyar.
+  static List<File> sortByPage(Iterable<File> files) =>
+      files.where((f) => f.path.toLowerCase().endsWith('.png')).toList()
+        ..sort((a, b) => pageNumberOf(a.path).compareTo(pageNumberOf(b.path)));
+
+  static int pageNumberOf(String path) =>
+      int.parse(RegExp(r'-(\d+)\.png$', caseSensitive: false).firstMatch(path)?[1] ?? '1');
+
   Future<PageText> _ocrImage(String imagePath, {required int pageNumber}) async {
-    final result = await Process.run(
-      config.tesseractPath,
-      [imagePath, 'stdout', '-l', config.language, '--psm', '6', 'tsv'],
-      stdoutEncoding: const SystemEncoding(),
-    );
-    if (result.exitCode != 0) {
-      throw OcrException('tesseract hata verdi: ${result.stderr}');
+    final out = await _run(config.tesseractPath, [
+      imagePath,
+      'stdout',
+      '-l',
+      config.language,
+      '--psm',
+      '6',
+      'tsv',
+    ], 'Tesseract');
+    return parseTsv(out, pageNumber: pageNumber);
+  }
+
+  /// Çıktı her platformda UTF-8'dir; Windows'un sistem kod sayfasıyla
+  /// çözülürse Türkçe harfler bozulur.
+  Future<String> _run(String executable, List<String> args, String tool) async {
+    final ProcessResult r;
+    try {
+      r = await Process.run(
+        executable,
+        args,
+        stdoutEncoding: const Utf8Codec(allowMalformed: true),
+        stderrEncoding: const Utf8Codec(allowMalformed: true),
+      );
+    } on ProcessException {
+      throw OcrException('$tool bulunamadı. Ayarlar ekranından yolunu gösterin.');
     }
-    return parseTsv(result.stdout as String, pageNumber: pageNumber);
+    if (r.exitCode != 0) {
+      throw OcrException('$tool hata verdi: ${'${r.stderr}'.trim().split('\n').first}');
+    }
+    return r.stdout as String;
   }
 
   /// Tesseract TSV çıktısını satırlara ve sayfa güven puanına çevirir.
@@ -122,8 +145,7 @@ class CliOcrExtractor implements TextExtractor {
   /// left top width height conf text. Kelimeler (level 5) aynı
   /// block/par/line üçlüsüne göre gruplanır.
   static PageText parseTsv(String tsv, {required int pageNumber}) {
-    final lines = <String, List<String>>{};
-    final order = <String>[];
+    final lines = <String, List<PositionedWord>>{};
     var confSum = 0.0;
     var confCount = 0;
 
@@ -132,12 +154,19 @@ class CliOcrExtractor implements TextExtractor {
       if (cols.length < 12 || cols[0] != '5') continue;
       final text = cols[11].trim();
       if (text.isEmpty) continue;
-      final key = '${cols[2]}/${cols[3]}/${cols[4]}';
-      if (!lines.containsKey(key)) {
-        lines[key] = [];
-        order.add(key);
-      }
-      lines[key]!.add(text);
+      final left = double.tryParse(cols[6]) ?? 0;
+      final top = double.tryParse(cols[7]) ?? 0;
+      lines
+          .putIfAbsent('${cols[2]}/${cols[3]}/${cols[4]}', () => [])
+          .add(
+            PositionedWord(
+              text: text,
+              left: left,
+              right: left + (double.tryParse(cols[8]) ?? 0),
+              top: top,
+              bottom: top + (double.tryParse(cols[9]) ?? 0),
+            ),
+          );
       final conf = double.tryParse(cols[10]);
       if (conf != null && conf >= 0) {
         confSum += conf;
@@ -145,17 +174,12 @@ class CliOcrExtractor implements TextExtractor {
       }
     }
 
+    final rows = lines.values.toList();
     return PageText(
       pageNumber: pageNumber,
-      lines: [for (final k in order) lines[k]!.join(' ')],
+      lines: [for (final r in rows) r.map((w) => w.text).join(' ')],
+      words: rows,
       ocrConfidence: confCount == 0 ? 0.0 : (confSum / confCount) / 100.0,
     );
   }
-}
-
-class OcrException implements Exception {
-  final String message;
-  const OcrException(this.message);
-  @override
-  String toString() => message;
 }

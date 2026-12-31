@@ -3,26 +3,26 @@ import '../models/match_result.dart';
 import '../models/reconciliation_report.dart';
 import '../parsing/normalizers.dart';
 
-/// Raporu düz metin olarak yazar. UI ve dışa aktarma (PDF/Excel) için
-/// başlangıç noktasıdır; ileride tablo modeline dönüştürülebilir.
+/// Raporu düz metin olarak yazar; e-postaya yapıştırmak için de kullanılır.
 class PlainTextReportFormatter {
   const PlainTextReportFormatter();
 
   String format(ReconciliationReport report, {String nameA = 'A', String nameB = 'B'}) {
     final buf = StringBuffer();
     buf.writeln('=== MUTABAKAT RAPORU ===');
-    buf.writeln('Eşleşen kayıt sayısı : ${report.matchedCount}');
-    buf.writeln('Eşleşmeyen ($nameA)     : ${report.unmatchedA.length}');
-    buf.writeln('Eşleşmeyen ($nameB)     : ${report.unmatchedB.length}');
+    buf.writeln('Eşleşen              : ${report.balancedMatches.length}');
+    buf.writeln('Tutar farkı          : ${report.amountDifferences.length}');
+    buf.writeln('${'Yalnızca $nameA'.padRight(21)}: ${report.unmatchedA.length}');
+    buf.writeln('${'Yalnızca $nameB'.padRight(21)}: ${report.unmatchedB.length}');
     buf.writeln('Doğrulanmalı (OCR)   : ${report.needsReview.length}');
     buf.writeln('Bakiye farkı         : ${TrAmountParser.format(report.balanceDifference)}');
     buf.writeln('Durum                : ${report.isFullyReconciled ? 'MUTABIK' : 'MUTABIK DEĞİL'}');
     buf.writeln();
 
     if (report.matches.isNotEmpty) {
-      buf.writeln('--- Eşleşenler ---');
+      buf.writeln('--- Eşleşenler ve tutar farkları ---');
       for (final m in report.matches) {
-        buf.writeln(_formatMatch(m));
+        buf.writeln(_formatMatch(m, nameA, nameB));
       }
       buf.writeln();
     }
@@ -55,31 +55,26 @@ class PlainTextReportFormatter {
     return buf.toString();
   }
 
-  String _formatMatch(Match m) {
-    final label = switch (m.kind) {
-      MatchKind.exactDocumentNo => 'BELGE NO',
-      MatchKind.amountAndDate => 'TUTAR+TARİH',
-      MatchKind.sum => 'TOPLAM',
-      MatchKind.manual => 'ELLE',
-    };
+  String _formatMatch(Match m, String nameA, String nameB) {
     final conf = (m.confidence * 100).toStringAsFixed(0);
-    final buf = StringBuffer('  [$label %$conf]');
+    final buf = StringBuffer('  [${m.kind.label} %$conf]');
     if (m.note != null) buf.write(' (${m.note})');
+    if (!m.isBalanced) buf.write('  fark ${TrAmountParser.format(m.difference)}');
     buf.writeln();
     for (final e in m.entriesA) {
-      buf.writeln('    A: ${_formatEntry(e)}');
+      buf.writeln('    $nameA: ${_formatEntry(e)}');
     }
     for (final e in m.entriesB) {
-      buf.writeln('    B: ${_formatEntry(e)}');
+      buf.writeln('    $nameB: ${_formatEntry(e)}');
     }
     return buf.toString().trimRight();
   }
 
   String _formatEntry(LedgerEntry e) {
     final date = e.date == null
-        ? '??.??.????'
+        ? 'Tarihsiz  '
         : '${e.date!.day.toString().padLeft(2, '0')}.'
-            '${e.date!.month.toString().padLeft(2, '0')}.${e.date!.year}';
+              '${e.date!.month.toString().padLeft(2, '0')}.${e.date!.year}';
     final amount = e.debit > 0
         ? 'B ${TrAmountParser.format(e.debit)}'
         : 'A ${TrAmountParser.format(e.credit)}';

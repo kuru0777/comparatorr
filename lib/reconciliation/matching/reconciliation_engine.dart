@@ -14,21 +14,19 @@ class ReconciliationEngine {
   const ReconciliationEngine({required this.rules});
 
   /// Varsayılan kural zinciri.
-  factory ReconciliationEngine.standard({
-    int dateToleranceDays = 5,
-    int maxSumParts = 3,
-  }) {
-    return ReconciliationEngine(rules: [
-      const ExactDocumentNoRule(),
-      AmountDateToleranceRule(toleranceDays: dateToleranceDays),
-      SumMatchRule(maxParts: maxSumParts),
-    ]);
+  factory ReconciliationEngine.standard({int dateToleranceDays = 5, int maxSumParts = 3}) {
+    return ReconciliationEngine(
+      rules: [
+        const OpeningBalanceRule(),
+        const ExactDocumentNoRule(),
+        AmountDateToleranceRule(toleranceDays: dateToleranceDays),
+        SumMatchRule(maxParts: maxSumParts),
+        const DocumentAmountMismatchRule(),
+      ],
+    );
   }
 
-  ReconciliationReport reconcile(
-    List<LedgerEntry> entriesA,
-    List<LedgerEntry> entriesB,
-  ) {
+  ReconciliationReport reconcile(List<LedgerEntry> entriesA, List<LedgerEntry> entriesB) {
     var pool = MatchPool(a: entriesA, b: entriesB);
     final matches = <Match>[];
 
@@ -46,6 +44,7 @@ class ReconciliationEngine {
       unmatchedA: pool.a,
       unmatchedB: pool.b,
       needsReview: all.where((e) => e.source.needsReview).toList(),
+      searchLimited: rules.whereType<SumMatchRule>().any((r) => r.exhausted),
     );
   }
 }

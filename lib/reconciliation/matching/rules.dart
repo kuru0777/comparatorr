@@ -2,6 +2,25 @@ import '../models/ledger_entry.dart';
 import '../models/match_result.dart';
 import 'match_rule.dart';
 
+/// Kural 0: iki tarafın devir satırları. Tarih ve belge no taşımazlar.
+class OpeningBalanceRule implements MatchRule {
+  const OpeningBalanceRule();
+
+  @override
+  String get name => 'opening-balance';
+
+  @override
+  List<Match> apply(MatchPool pool) {
+    final a = pool.a.where((e) => e.isOpening).firstOrNull;
+    final b = pool.b.where((e) => e.isOpening).firstOrNull;
+    if (a == null || b == null) return const [];
+    if (a.absAmount != b.absAmount || !oppositeDirection(a, b)) return const [];
+    return [
+      Match(entriesA: [a], entriesB: [b], kind: MatchKind.opening, confidence: 1),
+    ];
+  }
+}
+
 /// Kural 1: Belge numarası ve tutar birebir aynı, yönler zıt.
 ///
 /// En güvenilir kural. Aynı belge no ile birden fazla kayıt varsa
@@ -13,43 +32,66 @@ class ExactDocumentNoRule implements MatchRule {
   String get name => 'exact-document-no';
 
   @override
-  List<Match> apply(MatchPool pool) {
-    final byDoc = <String, List<LedgerEntry>>{};
-    for (final e in pool.b) {
-      final key = e.normalizedDocumentNo;
-      if (key == null) continue;
-      byDoc.putIfAbsent(key, () => []).add(e);
-    }
+  List<Match> apply(MatchPool pool) => _pairByDocument(
+    pool,
+    accept: (a, b) => a.absAmount == b.absAmount,
+    build: (a, b) => Match(entriesA: [a], entriesB: [b], kind: MatchKind.exactDocumentNo, confidence: 1.0),
+  );
+}
 
-    final matches = <Match>[];
-    final usedB = <LedgerEntry>{};
-    for (final a in pool.a) {
-      final key = a.normalizedDocumentNo;
-      if (key == null) continue;
-      final candidates = byDoc[key];
-      if (candidates == null) continue;
-      for (final b in candidates) {
-        if (usedB.contains(b)) continue;
-        if (a.absAmount != b.absAmount) continue;
-        if (!oppositeDirection(a, b)) continue;
-        usedB.add(b);
-        matches.add(Match(
-          entriesA: [a],
-          entriesB: [b],
-          kind: MatchKind.exactDocumentNo,
-          confidence: 1.0,
-        ));
-        break;
-      }
-    }
-    return matches;
+/// Kural 4: Belge numarası aynı ama tutar farklı. Eksik ya da yanlış girilmiş
+/// faturayı gösterir; mutabık sayılmaz, fark raporda görünür.
+class DocumentAmountMismatchRule implements MatchRule {
+  const DocumentAmountMismatchRule();
+
+  @override
+  String get name => 'document-amount-mismatch';
+
+  @override
+  List<Match> apply(MatchPool pool) => _pairByDocument(
+    pool,
+    // "1" ya da "HAVALE" gibi değerler belge kimliği değildir.
+    usable: (doc) => doc.length >= 3 && doc.contains(RegExp(r'\d')),
+    accept: (a, b) => a.absAmount != b.absAmount,
+    build: (a, b) => Match(
+      entriesA: [a],
+      entriesB: [b],
+      kind: MatchKind.amountMismatch,
+      confidence: 0.5,
+      note: 'Belge no aynı, tutar farklı',
+    ),
+  );
+}
+
+List<Match> _pairByDocument(
+  MatchPool pool, {
+  bool Function(String doc)? usable,
+  required bool Function(LedgerEntry a, LedgerEntry b) accept,
+  required Match Function(LedgerEntry a, LedgerEntry b) build,
+}) {
+  final byDoc = <String, List<LedgerEntry>>{};
+  for (final e in pool.b) {
+    final key = e.normalizedDocumentNo;
+    if (key == null || !(usable?.call(key) ?? true)) continue;
+    byDoc.putIfAbsent(key, () => []).add(e);
   }
+
+  final matches = <Match>[];
+  for (final a in pool.a) {
+    final candidates = byDoc[a.normalizedDocumentNo];
+    if (candidates == null) continue;
+    final i = candidates.indexWhere((b) => oppositeDirection(a, b) && accept(a, b));
+    if (i < 0) continue;
+    matches.add(build(a, candidates.removeAt(i)));
+  }
+  return matches;
 }
 
 /// Kural 2: Tutar aynı, tarih farkı [toleranceDays] içinde, yönler zıt.
 ///
 /// Belge no eşleşmeyen veya bir tarafta belge no olmayan kayıtları yakalar.
-/// Aynı tutarlı birden fazla aday varsa tarihi en yakın olan seçilir.
+/// Olası çiftler tarih farkına göre sıralanıp en yakından başlanır; böylece
+/// bir kaydın tam gününde duran karşılığını başka bir kayıt kapmaz.
 class AmountDateToleranceRule implements MatchRule {
   final int toleranceDays;
 
@@ -62,137 +104,176 @@ class AmountDateToleranceRule implements MatchRule {
   List<Match> apply(MatchPool pool) {
     final byAmount = <int, List<LedgerEntry>>{};
     for (final e in pool.b) {
+      if (e.date == null || e.netAmount == 0) continue;
       byAmount.putIfAbsent(e.absAmount, () => []).add(e);
     }
 
-    final matches = <Match>[];
-    final usedB = <LedgerEntry>{};
+    final pairs = <({LedgerEntry a, LedgerEntry b, int days})>[];
     for (final a in pool.a) {
       if (a.date == null) continue;
-      final candidates = byAmount[a.absAmount];
-      if (candidates == null) continue;
-
-      LedgerEntry? best;
-      int? bestDiff;
-      for (final b in candidates) {
-        if (usedB.contains(b) || b.date == null) continue;
+      for (final b in byAmount[a.absAmount] ?? const <LedgerEntry>[]) {
         if (!oppositeDirection(a, b)) continue;
-        final diff = a.date!.difference(b.date!).inDays.abs();
-        if (diff > toleranceDays) continue;
-        if (bestDiff == null || diff < bestDiff) {
-          best = b;
-          bestDiff = diff;
-        }
+        final days = daysBetween(a.date!, b.date!);
+        if (days <= toleranceDays) pairs.add((a: a, b: b, days: days));
       }
-      if (best == null) continue;
-
-      usedB.add(best);
-      // Tarih farkı büyüdükçe güven düşer: 0 gün -> 0.9, tolerans sınırı -> 0.6
-      final conf = toleranceDays == 0
-          ? 0.9
-          : 0.9 - 0.3 * (bestDiff! / toleranceDays);
-      matches.add(Match(
-        entriesA: [a],
-        entriesB: [best],
-        kind: MatchKind.amountAndDate,
-        confidence: conf,
-        note: bestDiff == 0 ? null : 'Tarih farkı $bestDiff gün',
-      ));
     }
-    return matches;
+    pairs.sort((x, y) {
+      if (x.days != y.days) return x.days.compareTo(y.days);
+      if (x.a.index != y.a.index) return x.a.index.compareTo(y.a.index);
+      return x.b.index.compareTo(y.b.index);
+    });
+
+    final used = <LedgerEntry>{};
+    final matches = <Match>[];
+    for (final p in pairs) {
+      if (used.contains(p.a) || used.contains(p.b)) continue;
+      used
+        ..add(p.a)
+        ..add(p.b);
+      matches.add(
+        Match(
+          entriesA: [p.a],
+          entriesB: [p.b],
+          kind: MatchKind.amountAndDate,
+          // 0 gün -> 0.9, tolerans sınırı -> 0.6
+          confidence: toleranceDays == 0 ? 0.9 : 0.9 - 0.3 * (p.days / toleranceDays),
+          note: p.days == 0 ? null : 'Tarih farkı ${p.days} gün',
+        ),
+      );
+    }
+    return matches..sort((x, y) => x.entriesA.first.index.compareTo(y.entriesA.first.index));
   }
 }
 
 /// Kural 3: Bir taraftaki tek kayıt, diğer taraftaki en fazla [maxParts]
 /// kaydın toplamına eşit (ör. bir fatura, iki taksit ödeme).
 ///
-/// Adaylar [windowDays] gün penceresi içinde aranır ve alt küme toplamı
-/// küçük kombinasyonlarla sınırlı tutulur; aksi halde uzun ekstrelerde
-/// üstel maliyet oluşur.
+/// Adaylar [windowDays] gün penceresi içinde aranır. Alt küme toplamı üstel
+/// büyüyebildiği için parça sayısı [maxAllowedParts] ile, toplam iş de
+/// [stepBudget] ile sınırlıdır; sınır aşılırsa [exhausted] true olur ve arama
+/// o ana kadar bulunanlarla biter.
 class SumMatchRule implements MatchRule {
+  static const maxAllowedParts = 6;
+
   final int maxParts;
   final int windowDays;
+  final int stepBudget;
 
-  const SumMatchRule({this.maxParts = 3, this.windowDays = 45});
+  bool exhausted = false;
+
+  SumMatchRule({int maxParts = 3, this.windowDays = 45, this.stepBudget = 20000000})
+    : maxParts = maxParts.clamp(1, maxAllowedParts);
 
   @override
   String get name => 'sum-match';
 
+  int _steps = 0;
+
   @override
   List<Match> apply(MatchPool pool) {
-    final matches = <Match>[];
-    var remaining = pool;
+    exhausted = false;
+    _steps = 0;
+    if (maxParts < 2) return const [];
 
     // Önce A'daki tek kayıt = B'deki çoklu kayıt, sonra tersi.
-    final forward = _oneToMany(remaining.a, remaining.b, aIsSingle: true);
-    matches.addAll(forward);
-    remaining = remaining.without(forward);
-    final backward = _oneToMany(remaining.b, remaining.a, aIsSingle: false);
-    matches.addAll(backward);
-
-    return matches;
+    final forward = _oneToMany(pool.a, pool.b, aIsSingle: true);
+    final remaining = pool.without(forward);
+    return [...forward, ..._oneToMany(remaining.b, remaining.a, aIsSingle: false)];
   }
 
-  List<Match> _oneToMany(
-    List<LedgerEntry> singles,
-    List<LedgerEntry> parts, {
-    required bool aIsSingle,
-  }) {
+  List<Match> _oneToMany(List<LedgerEntry> singles, List<LedgerEntry> parts, {required bool aIsSingle}) {
     final matches = <Match>[];
     final usedParts = <LedgerEntry>{};
+    // Gün numaraları bir kez hesaplanır; iç döngü yalnızca tam sayı karşılaştırır.
+    final dated = [
+      for (final p in parts)
+        if (p.date != null && p.netAmount != 0) (entry: p, net: p.netAmount, day: dayNumber(p.date!)),
+    ];
 
     for (final single in singles) {
-      if (single.date == null || single.absAmount == 0) continue;
+      if (single.date == null || single.netAmount == 0) continue;
+      if (_steps >= stepBudget) {
+        exhausted = true;
+        break;
+      }
 
-      final candidates = parts.where((p) {
-        if (usedParts.contains(p) || p.date == null) return false;
-        if (!oppositeDirection(single, p)) return false;
-        if (p.absAmount == 0 || p.absAmount > single.absAmount) return false;
-        return single.date!.difference(p.date!).inDays.abs() <= windowDays;
-      }).toList()
-        ..sort((x, y) => y.absAmount.compareTo(x.absAmount));
+      final net = single.netAmount;
+      final day = dayNumber(single.date!);
+      final candidates = [
+        for (final p in dated)
+          if ((p.net > 0) != (net > 0) &&
+              p.net.abs() < net.abs() &&
+              (p.day - day).abs() <= windowDays &&
+              !usedParts.contains(p.entry))
+            p.entry,
+      ]..sort((x, y) => y.absAmount.compareTo(x.absAmount));
 
-      final combo = _findSubset(candidates, single.absAmount, maxParts);
-      if (combo == null || combo.length < 2) continue;
+      final found = _findSubsets(candidates, single.absAmount);
+      if (found.isEmpty) continue;
 
+      final combo = found.first;
       usedParts.addAll(combo);
-      matches.add(Match(
-        entriesA: aIsSingle ? [single] : combo,
-        entriesB: aIsSingle ? combo : [single],
-        kind: MatchKind.sum,
-        confidence: 0.7,
-        note: '${combo.length} parça toplamı',
-      ));
+      final ambiguous = found.length > 1;
+      matches.add(
+        Match(
+          entriesA: aIsSingle ? [single] : combo,
+          entriesB: aIsSingle ? combo : [single],
+          kind: MatchKind.sum,
+          confidence: ambiguous ? 0.5 : 0.7,
+          note: ambiguous
+              ? '${combo.length} parça toplamı, başka bileşimler de tutuyor'
+              : '${combo.length} parça toplamı',
+        ),
+      );
     }
     return matches;
   }
 
-  /// Sınırlı derinlikte geri izleme ile hedef tutarı veren alt kümeyi bulur.
-  List<LedgerEntry>? _findSubset(
-    List<LedgerEntry> items,
-    int target,
-    int maxSize,
-  ) {
-    List<LedgerEntry>? result;
+  /// Hedefi veren en az parçalı alt kümeyi bulur. Aynı parça sayısıyla ikinci
+  /// bir çözüm varsa onu da döner ki eşleşme "belirsiz" işaretlensin.
+  List<List<LedgerEntry>> _findSubsets(List<LedgerEntry> items, int target) {
+    final amounts = [for (final e in items) e.absAmount];
+    final found = <List<LedgerEntry>>[];
 
-    void search(int start, int remaining, List<LedgerEntry> chosen) {
-      if (result != null) return;
-      if (remaining == 0) {
-        result = List.of(chosen);
-        return;
+    /// Büyükten küçüğe sıralı listede [from] sonrası ilk `<= limit` konumu.
+    int firstAtMost(int limit, int from) {
+      var lo = from;
+      var hi = amounts.length;
+      while (lo < hi) {
+        final mid = (lo + hi) >> 1;
+        if (amounts[mid] <= limit) {
+          hi = mid;
+        } else {
+          lo = mid + 1;
+        }
       }
-      if (chosen.length >= maxSize) return;
-      for (var i = start; i < items.length; i++) {
-        final v = items[i].absAmount;
-        if (v > remaining) continue;
+      return lo;
+    }
+
+    void search(int start, int remaining, int slots, List<LedgerEntry> chosen) {
+      for (var i = firstAtMost(remaining, start); i < items.length; i++) {
+        if (++_steps > stepBudget) {
+          exhausted = true;
+          return;
+        }
+        final v = amounts[i];
+        // Kalan en büyük tutarlarla bile hedefe ulaşılamıyorsa dur.
+        if (v * slots < remaining) return;
+        if (slots == 1) {
+          if (v == remaining) found.add([...chosen, items[i]]);
+          return;
+        }
+        if (v == remaining) continue;
         chosen.add(items[i]);
-        search(i + 1, remaining - v, chosen);
+        search(i + 1, remaining - v, slots - 1, chosen);
         chosen.removeLast();
-        if (result != null) return;
+        if (found.length > 1) return;
       }
     }
 
-    search(0, target, []);
-    return result;
+    for (var size = 2; size <= maxParts && found.isEmpty; size++) {
+      search(0, target, size, []);
+    }
+    return found;
   }
 }

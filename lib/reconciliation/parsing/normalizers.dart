@@ -17,9 +17,7 @@ class TrAmountParser {
       negative = true;
       s = s.substring(1, s.length - 1);
     }
-    s = s
-        .replaceAll(RegExp(r'[₺]|TL|TRY', caseSensitive: false), '')
-        .replaceAll(RegExp(r'\s'), '');
+    s = s.replaceAll(RegExp(r'[₺]|TL|TRY', caseSensitive: false), '').replaceAll(RegExp(r'\s'), '');
     if (s.startsWith('-')) {
       negative = !negative;
       s = s.substring(1);
@@ -41,14 +39,15 @@ class TrAmountParser {
       // Türkçe: virgül ondalık, nokta binlik.
       final intPart = s.substring(0, commaIdx).replaceAll('.', '');
       final fracPart = s.substring(commaIdx + 1);
-      if (fracPart.length > 2 || fracPart.contains(',')) return null;
+      if (fracPart.length > 2 || intPart.contains(',')) return null;
       lira = int.tryParse(intPart.isEmpty ? '0' : intPart) ?? -1;
       kurus = int.tryParse(fracPart.padRight(2, '0')) ?? -1;
-    } else if (dotIdx >= 0 && commaIdx < 0 && s.length - dotIdx - 1 == 2 &&
-        s.indexOf('.') == dotIdx) {
-      // "1234.56": tek nokta ve iki ondalık basamak; İngilizce biçim varsay.
-      lira = int.tryParse(s.substring(0, dotIdx)) ?? -1;
-      kurus = int.tryParse(s.substring(dotIdx + 1)) ?? -1;
+    } else if (dotIdx >= 0 && s.length - dotIdx - 1 <= 2 && s.indexOf('.') == dotIdx) {
+      // "1234.56" ya da "1,234.56": son ayraç nokta ve ardından en fazla iki
+      // basamak var; İngilizce biçim.
+      final intPart = s.substring(0, dotIdx).replaceAll(',', '');
+      lira = int.tryParse(intPart.isEmpty ? '0' : intPart) ?? -1;
+      kurus = int.tryParse(s.substring(dotIdx + 1).padRight(2, '0')) ?? -1;
     } else {
       // Ondalık yok; nokta ve virgüller binlik ayracıdır.
       final intPart = s.replaceAll(RegExp(r'[.,]'), '');
@@ -60,6 +59,18 @@ class TrAmountParser {
     final total = lira * 100 + kurus;
     return negative ? -total : total;
   }
+
+  /// Bakiye sütunu: "1.234,56 B" borç, "1.234,56 A" alacak bakiyedir.
+  /// Alacak bakiye negatif döner. Ek "(B)", "BORÇ" ya da "ALACAK" da olabilir.
+  int? parseBalance(String raw) {
+    final m = _balanceSuffix.firstMatch(raw.trim());
+    if (m == null) return parse(raw);
+    final value = parse(m[1]!);
+    if (value == null) return null;
+    return m[2]!.toUpperCase().startsWith('A') ? -value.abs() : value.abs();
+  }
+
+  static final _balanceSuffix = RegExp(r'^(.*\d)\s*\(?(BORÇ|BORC|ALACAK|B|A)\)?$', caseSensitive: false);
 
   /// Kuruş cinsinden tutarı "1.234,56" biçiminde yazar.
   static String format(int kurus) {
