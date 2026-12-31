@@ -46,10 +46,11 @@ class PlainTextReportFormatter {
     }
 
     if (report.needsReview.isNotEmpty) {
-      buf.writeln('--- OCR güveni düşük, kontrol edin ---');
+      buf.writeln('--- Taramadan okundu, aslıyla kontrol edin ---');
       for (final e in report.needsReview) {
         final conf = ((e.source.ocrConfidence ?? 0) * 100).toStringAsFixed(0);
         buf.writeln('  [%$conf] ${_formatEntry(e)}');
+        if (e.source.doubt case final String doubt) buf.writeln('         $doubt');
       }
     }
     return buf.toString();

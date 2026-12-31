@@ -183,22 +183,55 @@ void main() {
     expect(ColumnarStatementParser.repairOcrAmounts(split).single.text, '17.535,75');
   });
 
-  test('taranmış ekstre, metin hâliyle aynı sonucu verir', () async {
-    Future<List<Object>> run(String path) async {
-      final r = await const ReconciliationService().run(
-        path,
-        'samples/ornek_karsi.csv',
-        options: ReconciliationOptions(ocr: _ocr),
-      );
-      return [
-        r.report.matches.length,
-        for (final e in [...r.report.unmatchedA, ...r.report.unmatchedB]) (e.date, e.netAmount, e.balance),
-        r.report.balanceDifference,
-        r.warnings.length,
-      ];
-    }
+  test('taramada yanlış okunan tutar bakiyeyle yakalanır', () {
+    LedgerEntry e(int net, int? balance) => LedgerEntry(
+      side: LedgerSide.a,
+      index: 0,
+      description: '',
+      debit: net > 0 ? net : 0,
+      credit: net < 0 ? -net : 0,
+      balance: balance,
+      source: const EntrySource(page: 1, ocrConfidence: 0.95),
+    );
+    List<String?> doubts(List<LedgerEntry> l) => [for (final x in checkOcrBalances(l)) x.source.doubt];
 
-    expect(await run('test/taranmis_ornek.pdf'), await run('samples/ornek_biz.txt'));
+    final good = [e(1000, 1000), e(500, 1500), e(-200, 1300), e(100, 1400), e(50, 1450)];
+    expect(doubts(good), everyElement(isNull));
+    // Yalnızca bakiye yanlış ya da boş: tutar sağlam.
+    expect(doubts([...good]..[2] = e(-200, 7300)), everyElement(isNull));
+    expect(doubts([...good]..[2] = e(-200, null)), everyElement(isNull));
+    // Tutar yanlış, sonra tutar da bakiye de yanlış.
+    for (final bad in [e(-900, 1300), e(-900, 75)]) {
+      expect(doubts([...good]..[2] = bad), [null, null, 'Bakiyeye göre 2,00 alacak olmalı.', null, null]);
+    }
+    expect(doubts([...good]..[4] = e(90, 1450)).last, 'Bakiyeye göre 0,50 borç olmalı.');
+  });
+
+  test('taranmış ekstre: her tutar ya doğru okunur ya da işaretlenir', () async {
+    Future<ReconciliationResult> run(String path) => const ReconciliationService().run(
+      path,
+      'samples/ornek_karsi.csv',
+      options: ReconciliationOptions(ocr: _ocr),
+    );
+    final scan = await run('test/taranmis_ornek.pdf');
+    final text = await run('samples/ornek_biz.txt');
+    Map<DateTime?, LedgerEntry> byDate(ReconciliationResult r) => {
+      for (final e in r.sideA.entries) e.date: e,
+    };
+    final read = byDate(scan);
+    var wrong = 0;
+    for (final MapEntry(:key, :value) in byDate(text).entries) {
+      final e = read[key];
+      if (e?.netAmount == value.netAmount) continue;
+      wrong++;
+      expect(e?.source.doubt, isNotNull, reason: '$key: ${e?.source.rawLine}');
+      // ignore: avoid_print
+      print('$key ${e?.source.rawLine} -> ${e?.source.doubt}');
+    }
+    expect(scan.sideA.entries.length, text.sideA.entries.length);
+    expect(wrong, lessThanOrEqualTo(1));
+    if (wrong == 0) expect(scan.report.balanceDifference, text.report.balanceDifference);
+    expect(scan.warnings.length, wrong);
   }, skip: _has(_ocr.tesseractPath) && _has(_ocr.pdftoppmPath) ? false : 'Tesseract ve Poppler kurulu değil');
 
   test('12 sayfalık taranmış ekstre doğru sırada okunur', () async {

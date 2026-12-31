@@ -64,7 +64,7 @@ Kurulum dosyası iki açık kaynak aracı da getirir, ayrıca bir şey kurmak ge
 **Poppler** ve görüntüdeki yazıyı Türkçe ve İngilizce okuyan **Tesseract**. **Ayarlar** sayfası ikisini de gösterir.
 Kendi kurduğun kopyayı kullanmak istersen yolunu `%APPDATA%\comparatorr\ayarlar.json` içine yazabilirsin.
 
-Düşük güvenle okunan kayıtlar ayrı bir sekmede aslıyla kontrol edilmek üzere listelenir.
+Düşük güvenle okunan ya da yürüyen bakiyeyle tutmayan kayıtlar ayrı bir sekmede aslıyla kontrol edilmek üzere listelenir.
 
 ## Geliştirme
 
