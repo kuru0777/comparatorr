@@ -247,7 +247,7 @@ class ReconciliationService {
     final doubtful = parsed.where((e) => e.source.doubt != null).length;
     if (doubtful > 0) {
       warnings.add(
-        '$name: taramadaki $doubtful tutar bakiyeyle tutmuyor, yanlış okunmuş olabilir. '
+        '$name: taramadaki $doubtful kayıt bakiyeyle tutmuyor, tutar yanlış okunmuş olabilir. '
         '"Taramadan kontrol et" sekmesine bakın.',
       );
     }

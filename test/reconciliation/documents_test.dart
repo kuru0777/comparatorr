@@ -176,11 +176,13 @@ void main() {
 
     expect(repair('3-750,50 21..770,75 44,480,50 -1:250.00'), '3.750,50 21.770,75 44.480,50 -1.250,00');
     expect(repair('02.03.2026 14:22 SF-2026-118 12.03 890,00'), '02.03.2026 14:22 SF-2026-118 12.03 890,00');
-    final split = [
-      const PositionedWord(text: '17.535', left: 100, right: 180, bottom: 30),
-      const PositionedWord(text: ',75', left: 190, right: 215, bottom: 30),
-    ];
-    expect(ColumnarStatementParser.repairOcrAmounts(split).single.text, '17.535,75');
+    for (final (left, right) in [('17.535', ',75'), ('17.535,', '75')]) {
+      final split = [
+        PositionedWord(text: left, left: 100, right: 180, bottom: 30),
+        PositionedWord(text: right, left: 190, right: 215, bottom: 30),
+      ];
+      expect(ColumnarStatementParser.repairOcrAmounts(split).single.text, '17.535,75');
+    }
   });
 
   test('taramada yanlış okunan tutar bakiyeyle yakalanır', () {
@@ -200,11 +202,23 @@ void main() {
     // Yalnızca bakiye yanlış ya da boş: tutar sağlam.
     expect(doubts([...good]..[2] = e(-200, 7300)), everyElement(isNull));
     expect(doubts([...good]..[2] = e(-200, null)), everyElement(isNull));
-    // Tutar yanlış, sonra tutar da bakiye de yanlış.
-    for (final bad in [e(-900, 1300), e(-900, 75)]) {
-      expect(doubts([...good]..[2] = bad), [null, null, 'Bakiyeye göre 2,00 alacak olmalı.', null, null]);
-    }
-    expect(doubts([...good]..[4] = e(90, 1450)).last, 'Bakiyeye göre 0,50 borç olmalı.');
+    expect(doubts([...good]..[2] = e(-900, 1300)), [
+      null,
+      null,
+      'Bakiyeye göre 2,00 alacak olmalı.',
+      null,
+      null,
+    ]);
+    // Bakiye de yanlışsa hangi satır olduğu bilinemez; ikisi de işaretlenir.
+    final both = doubts([...good]..[2] = e(-900, 75));
+    expect(both.take(2), everyElement(isNull));
+    expect(
+      both.sublist(2, 4),
+      everyElement(contains('2 satırdan en az biri yanlış okundu: bakiyeyle 7,00 fark')),
+    );
+    expect(both.last, isNull);
+    expect(doubts([...good]..[4] = e(90, 1450)).last, 'Tutar bakiyeyle doğrulanamadı.');
+    expect(doubts([e(5, null), e(6, null)]), everyElement(isNull));
   });
 
   test('taranmış ekstre: her tutar ya doğru okunur ya da işaretlenir', () async {

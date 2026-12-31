@@ -179,15 +179,14 @@ class ColumnarStatementParser implements StatementParser {
   }
 
   /// OCR'ın bozduğu tutar ayraçlarını düzeltir: "3-750,50", "21..770,75" ve
-  /// ikiye bölünmüş "17.535 ,75". Rakamlara dokunmaz.
+  /// ikiye bölünmüş "17.535 ,75" ya da "17.535, 75". Rakamlara dokunmaz.
   static List<PositionedWord> repairOcrAmounts(List<PositionedWord> words) {
     final out = <PositionedWord>[];
     for (final w in words) {
       final last = out.lastOrNull;
       final split =
           last != null &&
-          _cents.hasMatch(w.text) &&
-          _thousands.hasMatch(last.text) &&
+          _splitAmount.hasMatch('${last.text} ${w.text}') &&
           w.left - last.right < w.bottom - w.top + (last.bottom - last.top);
       final joined = split
           ? PositionedWord(
@@ -215,8 +214,7 @@ class ColumnarStatementParser implements StatementParser {
     return out;
   }
 
-  static final _cents = RegExp(r'^[.,:;]\d{2}$');
-  static final _thousands = RegExp(r'^-?\d{1,3}(?:[.,:;-]{1,2}\d{3})*$');
+  static final _splitAmount = RegExp(r'^-?\d{1,3}(?:[.,:;-]{1,2}\d{3})*(?: [.,:;]|[.,:;] )\d{2}$');
   static final _brokenAmount = RegExp(r'^(-?)(\d{1,3}(?:[.,:;-]{1,2}\d{3})+)[.,:;]{1,2}(\d{2})$');
 
   static const _balances = {Field.balance, Field.balanceDebit, Field.balanceCredit};
