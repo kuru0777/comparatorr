@@ -82,7 +82,7 @@ iscc installers\desktop_inno_script.iss
 
 Her PR'da `.github/workflows/windows.yml` testleri çalıştırır, Windows kurulum dosyasını derler, kurup açar ve
 ekran görüntüsünü alır. Kurulum dosyası çalışmanın çıktılarından indirilebilir.
-`v1.0.0` gibi bir etiket gönderilince aynı dosya sürüm olarak yayımlanır.
+`v1.0.0` gibi bir etiket gönderilince ya da GitHub'da bu etiketle bir sürüm açılınca aynı dosya sürüme eklenir.
 
 ```
 lib/reconciliation/   mutabakat motoru, arayüzden bağımsız
