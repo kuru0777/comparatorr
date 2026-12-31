@@ -84,7 +84,7 @@ jobs:
           # Kod sayfasına sığmayan harfler: kullanıcı adı ya da dosya adı böyle olabilir.
           $dir = "$env:RUNNER_TEMP\kurulu İş Ğ"
           "OCR_KLASORU=$dir\ocr" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
-          $setup = Start-Process installers\comparator.exe -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/CURRENTUSER", "/DIR=$dir" -Wait -PassThru
+          $setup = Start-Process installers\comparator.exe -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/CURRENTUSER", "/DIR=`"$dir`"" -Wait -PassThru
           if ($setup.ExitCode -ne 0) { throw "Kurulum $($setup.ExitCode) koduyla bitti" }
           Get-ChildItem $dir | Format-Table Name, Length
           Write-Host "::notice title=Kurulum::$([math]::Round((Get-Item installers\comparator.exe).Length / 1MB)) MB"
