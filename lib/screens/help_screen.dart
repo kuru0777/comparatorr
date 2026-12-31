@@ -85,17 +85,7 @@ class HelpScreen extends StatelessWidget {
                       ),
                       row(
                         'Taranmış belge',
-                        'PDF, PNG, JPG ya da TIF. Tesseract ister, PDF için Poppler da gerekir.',
-                      ),
-                      h('Taranmış belge araçlarını kurma'),
-                      row(
-                        '1. Tesseract',
-                        'UB Mannheim Windows kurulumunu indir, kurarken Turkish dil paketini işaretle.',
-                      ),
-                      row('2. Poppler', 'Windows arşivini indirip C:\\poppler klasörüne aç.'),
-                      row(
-                        '3. Denetle',
-                        'Ayarlar sayfasında ikisinin de yanında yeşil işaret görünmeli. Görünmüyorsa Yerini göster ile dosyayı seç.',
+                        'PDF, PNG, JPG ya da TIF. Okuyan araçlar uygulamayla birlikte kurulur. Ayarlar sayfasında ikisinin de yanında yeşil işaret görünmeli.',
                       ),
                       h('Kısayollar'),
                       row(

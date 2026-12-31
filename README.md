@@ -60,14 +60,11 @@ gider. Fark listesi ve belgelerin metni `.txt` olarak kaydedilebilir.
 
 ## Taranmış belgeler
 
-İsteğe bağlıdır ve iki ücretsiz araca dayanır:
+Kurulum dosyası iki açık kaynak aracı da getirir, ayrıca bir şey kurmak gerekmez: sayfayı görüntüye çeviren
+**Poppler** ve görüntüdeki yazıyı Türkçe ve İngilizce okuyan **Tesseract**. **Ayarlar** sayfası ikisini de gösterir.
+Kendi kurduğun kopyayı kullanmak istersen yolunu `%APPDATA%\comparatorr\ayarlar.json` içine yazabilirsin.
 
-1. **Tesseract:** [UB Mannheim Windows kurulumu](https://github.com/UB-Mannheim/tesseract/wiki). Kurarken
-   **Turkish** dil paketini işaretle.
-2. **Poppler:** [Windows arşivi](https://github.com/oschwartz10612/poppler-windows/releases). `C:\poppler` klasörüne aç.
-
-Uygulamanın **Ayarlar** sayfası ikisini de kendiliğinden arar ve bulduğunu gösterir. Başka yerdeyse **Yerini göster**
-ile seç. Düşük güvenle okunan kayıtlar ayrı bir sekmede aslıyla kontrol edilmek üzere listelenir.
+Düşük güvenle okunan kayıtlar ayrı bir sekmede aslıyla kontrol edilmek üzere listelenir.
 
 ## Geliştirme
 
@@ -77,6 +74,7 @@ Flutter 3.47 ya da üstü gerekir.
 flutter pub get
 flutter test
 flutter build windows --release
+python tool/ocr_tools.py
 iscc installers\desktop_inno_script.iss
 ```
 
@@ -105,4 +103,6 @@ Kod MIT lisanslıdır. Birlikte gelen parçalar:
 
 - **Syncfusion Flutter PDF** ücretsiz Community lisansını yıllık geliri 1 milyon doların ve geliştirici sayısı
   5'in altındaki kuruluşlara verir. Üstündeki kuruluşların ticari lisans alması gerekir.
+- **Tesseract** Apache 2.0, **Poppler** GPL 3 lisanslıdır. Ayrı program olarak çalışırlar; lisans metinleri ve kaynak
+  adresleri kurulan `ocr` klasöründedir.
 - **Archivo** ve **Noto Sans** yazı tipleri SIL Open Font License 1.1, **Phosphor Icons** MIT.

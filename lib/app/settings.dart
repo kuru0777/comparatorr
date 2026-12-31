@@ -79,12 +79,17 @@ class AppSettings extends ChangeNotifier {
     language: ocrLanguage,
   );
 
+  /// Kurulumun araçları koyduğu klasör; `tool/ocr_tools.py` hazırlar.
+  static final bundledOcr = '${File(Platform.resolvedExecutable).parent.path}\\ocr';
+
+  /// Araç uygulamayla birlikte gelen kopya mı?
+  static bool isBundled(String toolPath) => toolPath.startsWith(bundledOcr);
+
   static String _find(String tool) {
     if (!Platform.isWindows) return tool;
     final env = Platform.environment;
-    final appDir = File(Platform.resolvedExecutable).parent.path;
     final roots = [
-      '$appDir\\ocr',
+      bundledOcr,
       for (final v in ['ProgramFiles', 'ProgramFiles(x86)', 'LOCALAPPDATA'])
         if (env[v] case final String root) root,
       r'C:',

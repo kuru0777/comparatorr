@@ -15,6 +15,15 @@ bool _has(String tool) {
   }
 }
 
+/// Araçlar PATH'ten ya da OCR_KLASORU'ndaki kurulu kopyadan gelir.
+final _ocr = switch (Platform.environment['OCR_KLASORU']) {
+  final String dir => OcrConfig(
+    tesseractPath: '$dir\\Tesseract-OCR\\tesseract.exe',
+    pdftoppmPath: '$dir\\poppler\\Library\\bin\\pdftoppm.exe',
+  ),
+  null => const OcrConfig(),
+};
+
 void main() {
   late Directory dir;
   setUp(() => dir = tempDir());
@@ -139,14 +148,15 @@ void main() {
     test('görüntü dosyası Poppler istemez', () async {
       final log = File('${dir.path}/cagri.txt');
       final fake = File('${dir.path}/tesseract.sh')
-        ..writeAsStringSync('#!/bin/sh\necho "\$1" >> ${log.path}\nprintf "level\\n"\n');
+        ..writeAsStringSync('#!/bin/sh\nwc -c >> ${log.path}\nprintf "level\\n"\n');
       Process.runSync('chmod', ['+x', fake.path]);
       final doc = await readDocument(
         _blankPng(dir).path,
         ocr: OcrConfig(tesseractPath: fake.path, pdftoppmPath: 'yok-boyle-arac'),
       );
       expect(doc.pages.length, 1);
-      expect(log.readAsLinesSync().length, 1);
+      // Görüntü standart girdiden gelir: Tesseract Windows'ta `ş`li yolu açamaz.
+      expect(log.readAsLinesSync().map((l) => int.parse(l.trim())), [_blankPng(dir).lengthSync()]);
     }, skip: Platform.isWindows);
   });
 
@@ -158,16 +168,49 @@ void main() {
     );
   });
 
+  test('OCR ile bozulan tutar ayraçları düzelir, tarih ve belge no değişmez', () {
+    String repair(String line) {
+      final words = PageText(pageNumber: 1, lines: [line]).wordsOf(0);
+      return ColumnarStatementParser.repairOcrAmounts(words).map((w) => w.text).join(' ');
+    }
+
+    expect(repair('3-750,50 21..770,75 44,480,50 -1:250.00'), '3.750,50 21.770,75 44.480,50 -1.250,00');
+    expect(repair('02.03.2026 14:22 SF-2026-118 12.03 890,00'), '02.03.2026 14:22 SF-2026-118 12.03 890,00');
+    final split = [
+      const PositionedWord(text: '17.535', left: 100, right: 180, bottom: 30),
+      const PositionedWord(text: ',75', left: 190, right: 215, bottom: 30),
+    ];
+    expect(ColumnarStatementParser.repairOcrAmounts(split).single.text, '17.535,75');
+  });
+
+  test('taranmış ekstre, metin hâliyle aynı sonucu verir', () async {
+    Future<List<Object>> run(String path) async {
+      final r = await const ReconciliationService().run(
+        path,
+        'samples/ornek_karsi.csv',
+        options: ReconciliationOptions(ocr: _ocr),
+      );
+      return [
+        r.report.matches.length,
+        for (final e in [...r.report.unmatchedA, ...r.report.unmatchedB]) (e.date, e.netAmount, e.balance),
+        r.report.balanceDifference,
+        r.warnings.length,
+      ];
+    }
+
+    expect(await run('test/taranmis_ornek.pdf'), await run('samples/ornek_biz.txt'));
+  }, skip: _has(_ocr.tesseractPath) && _has(_ocr.pdftoppmPath) ? false : 'Tesseract ve Poppler kurulu değil');
+
   test('12 sayfalık taranmış ekstre doğru sırada okunur', () async {
     final source = rows(24);
     final text = write('metin.pdf', await statementPdf(source, rowsPerPage: 2));
-    Process.runSync('pdftoppm', ['-r', '200', '-png', text.path, '${dir.path}/p']);
+    Process.runSync(_ocr.pdftoppmPath, ['-r', '200', '-png', text.path, '${dir.path}/p']);
     final scan = write(
-      'tarama.pdf',
+      'Müşteri İş Ğ taraması.pdf',
       await imagePdf(CliOcrExtractor.sortByPage(dir.listSync().whereType<File>())),
     );
 
-    final doc = await readDocument(scan.path, ocr: const OcrConfig(dpi: 200));
+    final doc = await readDocument(scan.path, ocr: _ocr);
     expect(doc.pages.map((p) => p.pageNumber), List.generate(12, (i) => i + 1));
     final entries = AutoStatementParser().parse(doc.pages, LedgerSide.a);
     expect(entries.map((e) => e.date), source.map((r) => const TrDateParser().parse(r.date)));
@@ -178,7 +221,11 @@ void main() {
     expect(entries.map((e) => e.debit > 0), source.map((r) => r.debit.isNotEmpty));
     expect(entries[1].description, contains('İş Bankası'));
     expect(entries.every((e) => e.source.ocrConfidence != null), isTrue);
-  }, skip: _has('tesseract') && _has('pdftoppm') ? false : 'Tesseract ve Poppler kurulu değil');
+
+    final image = File('${dir.path}/p-01.png').copySync('${dir.path}/Fiş ığüö.png');
+    final page = (await readDocument(image.path, ocr: _ocr)).pages.single;
+    expect(page.lines.join(' '), contains(source.first.date));
+  }, skip: _has(_ocr.tesseractPath) && _has(_ocr.pdftoppmPath) ? false : 'Tesseract ve Poppler kurulu değil');
 
   group('dışa aktarma', () {
     ReconciliationReport big(int n) => ReconciliationReport(

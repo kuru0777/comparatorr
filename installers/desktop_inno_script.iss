@@ -1,11 +1,11 @@
 ; comparatorr Windows kurulumu (Inno Setup 6).
-; Önce "flutter build windows --release" çalışmalı. Derleme:
-;   iscc /DMyAppVersion=1.0.0 installers\desktop_inno_script.iss
+; Önce "flutter build windows --release" ve "python tool/ocr_tools.py" çalışmalı. Derleme:
+;   iscc /DMyAppVersion=1.1.0 installers\desktop_inno_script.iss
 ; GitHub'da .github/workflows/windows.yml aynı adımları yapar.
 
 #define MyAppName "comparatorr"
 #ifndef MyAppVersion
-  #define MyAppVersion "1.0.0"
+  #define MyAppVersion "1.1.0"
 #endif
 #define MyAppPublisher "Mehmet Kuru"
 #define MyAppURL "https://www.mehmetkuru.org.tr/"
@@ -49,9 +49,12 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 Type: files; Name: "{app}\pdfium.dll"
 Type: files; Name: "{app}\printing_plugin.dll"
 Type: filesandordirs; Name: "{app}\data\flutter_assets"
+; Tesseract ve Poppler sürüm değiştirince eski DLL'ler kalmasın.
+Type: filesandordirs; Name: "{app}\ocr"
 
 [Files]
 Source: "{#BuildDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs; Excludes: "*.lib,*.exp,*.pdb"
+Source: "..\build\ocr\*"; DestDir: "{app}\ocr"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
 Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"
