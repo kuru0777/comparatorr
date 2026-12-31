@@ -27,8 +27,9 @@ class ColumnarStatementParser implements StatementParser {
 
     for (final page in pages) {
       for (var i = 0; i < page.lines.length; i++) {
-        final words = page.wordsOf(i);
+        var words = page.wordsOf(i);
         if (words.isEmpty) continue;
+        if (page.ocrConfidence != null) words = repairOcrAmounts(words);
         final header = _readHeader(words);
         if (header != null) {
           columns = header; // Her sayfa kendi başlığını tekrar edebilir.
@@ -176,6 +177,45 @@ class ColumnarStatementParser implements StatementParser {
       source: source,
     );
   }
+
+  /// OCR'ın bozduğu tutar ayraçlarını düzeltir: "3-750,50", "21..770,75" ve
+  /// ikiye bölünmüş "17.535 ,75" ya da "17.535, 75". Rakamlara dokunmaz.
+  static List<PositionedWord> repairOcrAmounts(List<PositionedWord> words) {
+    final out = <PositionedWord>[];
+    for (final w in words) {
+      final last = out.lastOrNull;
+      final split =
+          last != null &&
+          _splitAmount.hasMatch('${last.text} ${w.text}') &&
+          w.left - last.right < w.bottom - w.top + (last.bottom - last.top);
+      final joined = split
+          ? PositionedWord(
+              text: last.text + w.text,
+              left: last.left,
+              right: w.right,
+              top: min(last.top, w.top),
+              bottom: max(last.bottom, w.bottom),
+            )
+          : w;
+      if (split) out.removeLast();
+      final m = _brokenAmount.firstMatch(joined.text);
+      out.add(
+        m == null
+            ? joined
+            : PositionedWord(
+                text: '${m[1]}${m[2]!.replaceAll(RegExp(r'\D+'), '.')},${m[3]}',
+                left: joined.left,
+                right: joined.right,
+                top: joined.top,
+                bottom: joined.bottom,
+              ),
+      );
+    }
+    return out;
+  }
+
+  static final _splitAmount = RegExp(r'^-?\d{1,3}(?:[.,:;-]{1,2}\d{3})*(?: [.,:;]|[.,:;] )\d{2}$');
+  static final _brokenAmount = RegExp(r'^(-?)(\d{1,3}(?:[.,:;-]{1,2}\d{3})+)[.,:;]{1,2}(\d{2})$');
 
   static const _balances = {Field.balance, Field.balanceDebit, Field.balanceCredit};
 

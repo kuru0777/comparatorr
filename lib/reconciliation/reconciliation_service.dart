@@ -9,6 +9,7 @@ import 'models/ledger_entry.dart';
 import 'models/page_text.dart';
 import 'models/reconciliation_report.dart';
 import 'parsing/auto_parser.dart';
+import 'parsing/ocr_check.dart';
 
 /// Mutabakat işinin ayarları. Isolate'e gönderilebilmesi için yalnızca
 /// basit değerler içerir.
@@ -227,7 +228,7 @@ class ReconciliationService {
     warnings.addAll(read.warnings);
 
     final parser = AutoStatementParser();
-    final parsed = parser.parse(read.pages, side);
+    final parsed = checkOcrBalances(parser.parse(read.pages, side));
     final unread = countUnreadRows(read.pages, parsed);
     final lineCount = read.pages.fold<int>(0, (s, p) => s + p.lines.length);
     if (parsed.isEmpty && read.pages.any((p) => p.lines.any((l) => l.trim().isNotEmpty))) {
@@ -240,6 +241,14 @@ class ReconciliationService {
       warnings.add(
         '$name: tarihle başlayan $unread satır kayda çevrilemedi. '
         'Sonucu kesinleştirmeden bu satırları dosyadan kontrol edin.',
+      );
+    }
+
+    final doubtful = parsed.where((e) => e.source.doubt != null).length;
+    if (doubtful > 0) {
+      warnings.add(
+        '$name: taramadaki $doubtful kayıt bakiyeyle tutmuyor, tutar yanlış okunmuş olabilir. '
+        '"Taramadan kontrol et" sekmesine bakın.',
       );
     }
 

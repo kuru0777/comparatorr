@@ -15,6 +15,15 @@ bool _has(String tool) {
   }
 }
 
+/// Araçlar PATH'ten ya da OCR_KLASORU'ndaki kurulu kopyadan gelir.
+final _ocr = switch (Platform.environment['OCR_KLASORU']) {
+  final String dir => OcrConfig(
+    tesseractPath: '$dir\\Tesseract-OCR\\tesseract.exe',
+    pdftoppmPath: '$dir\\poppler\\Library\\bin\\pdftoppm.exe',
+  ),
+  null => const OcrConfig(),
+};
+
 void main() {
   late Directory dir;
   setUp(() => dir = tempDir());
@@ -139,14 +148,15 @@ void main() {
     test('görüntü dosyası Poppler istemez', () async {
       final log = File('${dir.path}/cagri.txt');
       final fake = File('${dir.path}/tesseract.sh')
-        ..writeAsStringSync('#!/bin/sh\necho "\$1" >> ${log.path}\nprintf "level\\n"\n');
+        ..writeAsStringSync('#!/bin/sh\nwc -c >> ${log.path}\nprintf "level\\n"\n');
       Process.runSync('chmod', ['+x', fake.path]);
       final doc = await readDocument(
         _blankPng(dir).path,
         ocr: OcrConfig(tesseractPath: fake.path, pdftoppmPath: 'yok-boyle-arac'),
       );
       expect(doc.pages.length, 1);
-      expect(log.readAsLinesSync().length, 1);
+      // Görüntü standart girdiden gelir: Tesseract Windows'ta `ş`li yolu açamaz.
+      expect(log.readAsLinesSync().map((l) => int.parse(l.trim())), [_blankPng(dir).lengthSync()]);
     }, skip: Platform.isWindows);
   });
 
@@ -158,16 +168,96 @@ void main() {
     );
   });
 
+  test('OCR ile bozulan tutar ayraçları düzelir, tarih ve belge no değişmez', () {
+    String repair(String line) {
+      final words = PageText(pageNumber: 1, lines: [line]).wordsOf(0);
+      return ColumnarStatementParser.repairOcrAmounts(words).map((w) => w.text).join(' ');
+    }
+
+    expect(repair('3-750,50 21..770,75 44,480,50 -1:250.00'), '3.750,50 21.770,75 44.480,50 -1.250,00');
+    expect(repair('02.03.2026 14:22 SF-2026-118 12.03 890,00'), '02.03.2026 14:22 SF-2026-118 12.03 890,00');
+    for (final (left, right) in [('17.535', ',75'), ('17.535,', '75')]) {
+      final split = [
+        PositionedWord(text: left, left: 100, right: 180, bottom: 30),
+        PositionedWord(text: right, left: 190, right: 215, bottom: 30),
+      ];
+      expect(ColumnarStatementParser.repairOcrAmounts(split).single.text, '17.535,75');
+    }
+  });
+
+  test('taramada yanlış okunan tutar bakiyeyle yakalanır', () {
+    LedgerEntry e(int net, int? balance) => LedgerEntry(
+      side: LedgerSide.a,
+      index: 0,
+      description: '',
+      debit: net > 0 ? net : 0,
+      credit: net < 0 ? -net : 0,
+      balance: balance,
+      source: const EntrySource(page: 1, ocrConfidence: 0.95),
+    );
+    List<String?> doubts(List<LedgerEntry> l) => [for (final x in checkOcrBalances(l)) x.source.doubt];
+
+    final good = [e(1000, 1000), e(500, 1500), e(-200, 1300), e(100, 1400), e(50, 1450)];
+    expect(doubts(good), everyElement(isNull));
+    // Yalnızca bakiye yanlış ya da boş: tutar sağlam.
+    expect(doubts([...good]..[2] = e(-200, 7300)), everyElement(isNull));
+    expect(doubts([...good]..[2] = e(-200, null)), everyElement(isNull));
+    expect(doubts([...good]..[2] = e(-900, 1300)), [
+      null,
+      null,
+      'Bakiyeye göre 2,00 alacak olmalı.',
+      null,
+      null,
+    ]);
+    // Bakiye de yanlışsa hangi satır olduğu bilinemez; ikisi de işaretlenir.
+    final both = doubts([...good]..[2] = e(-900, 75));
+    expect(both.take(2), everyElement(isNull));
+    expect(
+      both.sublist(2, 4),
+      everyElement(contains('2 satırdan en az biri yanlış okundu: bakiyeyle 7,00 fark')),
+    );
+    expect(both.last, isNull);
+    expect(doubts([...good]..[4] = e(90, 1450)).last, 'Tutar bakiyeyle doğrulanamadı.');
+    expect(doubts([e(5, null), e(6, null)]), everyElement(isNull));
+  });
+
+  test('taranmış ekstre: her tutar ya doğru okunur ya da işaretlenir', () async {
+    Future<ReconciliationResult> run(String path) => const ReconciliationService().run(
+      path,
+      'samples/ornek_karsi.csv',
+      options: ReconciliationOptions(ocr: _ocr),
+    );
+    final scan = await run('test/taranmis_ornek.pdf');
+    final text = await run('samples/ornek_biz.txt');
+    Map<DateTime?, LedgerEntry> byDate(ReconciliationResult r) => {
+      for (final e in r.sideA.entries) e.date: e,
+    };
+    final read = byDate(scan);
+    var wrong = 0;
+    for (final MapEntry(:key, :value) in byDate(text).entries) {
+      final e = read[key];
+      if (e?.netAmount == value.netAmount) continue;
+      wrong++;
+      expect(e?.source.doubt, isNotNull, reason: '$key: ${e?.source.rawLine}');
+      // ignore: avoid_print
+      print('$key ${e?.source.rawLine} -> ${e?.source.doubt}');
+    }
+    expect(scan.sideA.entries.length, text.sideA.entries.length);
+    expect(wrong, lessThanOrEqualTo(1));
+    if (wrong == 0) expect(scan.report.balanceDifference, text.report.balanceDifference);
+    expect(scan.warnings.length, wrong);
+  }, skip: _has(_ocr.tesseractPath) && _has(_ocr.pdftoppmPath) ? false : 'Tesseract ve Poppler kurulu değil');
+
   test('12 sayfalık taranmış ekstre doğru sırada okunur', () async {
     final source = rows(24);
     final text = write('metin.pdf', await statementPdf(source, rowsPerPage: 2));
-    Process.runSync('pdftoppm', ['-r', '200', '-png', text.path, '${dir.path}/p']);
+    Process.runSync(_ocr.pdftoppmPath, ['-r', '200', '-png', text.path, '${dir.path}/p']);
     final scan = write(
-      'tarama.pdf',
+      'Müşteri İş Ğ taraması.pdf',
       await imagePdf(CliOcrExtractor.sortByPage(dir.listSync().whereType<File>())),
     );
 
-    final doc = await readDocument(scan.path, ocr: const OcrConfig(dpi: 200));
+    final doc = await readDocument(scan.path, ocr: _ocr);
     expect(doc.pages.map((p) => p.pageNumber), List.generate(12, (i) => i + 1));
     final entries = AutoStatementParser().parse(doc.pages, LedgerSide.a);
     expect(entries.map((e) => e.date), source.map((r) => const TrDateParser().parse(r.date)));
@@ -178,7 +268,11 @@ void main() {
     expect(entries.map((e) => e.debit > 0), source.map((r) => r.debit.isNotEmpty));
     expect(entries[1].description, contains('İş Bankası'));
     expect(entries.every((e) => e.source.ocrConfidence != null), isTrue);
-  }, skip: _has('tesseract') && _has('pdftoppm') ? false : 'Tesseract ve Poppler kurulu değil');
+
+    final image = File('${dir.path}/p-01.png').copySync('${dir.path}/Fiş ığüö.png');
+    final page = (await readDocument(image.path, ocr: _ocr)).pages.single;
+    expect(page.lines.join(' '), contains(source.first.date));
+  }, skip: _has(_ocr.tesseractPath) && _has(_ocr.pdftoppmPath) ? false : 'Tesseract ve Poppler kurulu değil');
 
   group('dışa aktarma', () {
     ReconciliationReport big(int n) => ReconciliationReport(

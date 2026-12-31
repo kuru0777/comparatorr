@@ -183,7 +183,7 @@ class PdfReportExporter {
           pw.Padding(
             padding: const pw.EdgeInsets.only(top: 6),
             child: pw.Text(
-              '${r.needsReview.length} kayıt taranmış sayfadan düşük güvenle okundu; aslıyla karşılaştırın.',
+              '${r.needsReview.length} kayıt taranmış sayfadan okundu ve doğrulanmalı; aslıyla karşılaştırın.',
               style: const pw.TextStyle(color: _danger),
             ),
           ),

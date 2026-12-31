@@ -4,7 +4,8 @@ import 'dart:io';
 import '../models/page_text.dart';
 import 'text_extractor.dart';
 
-/// OCR ayarları. Kullanıcı makinesindeki Tesseract ve Poppler yollarını tutar.
+/// OCR ayarları: Tesseract ve Poppler'ın yolları, dil ve çözünürlük.
+/// Windows kurulumu iki aracı da uygulamanın yanında getirir.
 class OcrConfig {
   /// `tesseract` çalıştırılabilir dosyası. PATH'te ise sadece adı yeterli.
   final String tesseractPath;
@@ -29,12 +30,16 @@ class OcrConfig {
 /// Harici araçlarla OCR yapan çıkarıcı.
 ///
 /// Neden harici araç: Tesseract ve Poppler açık kaynak ve ücretsizdir,
-/// Windows kurulumları hazırdır ve belgeler makineden dışarı çıkmaz.
+/// kurulumla birlikte gelir ve belgeler makineden dışarı çıkmaz.
 ///
 /// Akış: PDF sayfası → `pdftoppm` ile PNG → `tesseract tsv` ile kelimeler,
 /// konumları ve güven puanları → [PageText]. Görüntü dosyaları (png/jpg)
 /// doğrudan Tesseract'a verilir; onlar için Poppler gerekmez. Araçlar ancak
 /// kullanılacakları anda aranır.
+///
+/// Tesseract Windows'ta dosya yollarını sistem kod sayfasıyla açar; kullanıcı
+/// ya da dosya adındaki `ş` gibi harfler onu durdurabilir. Bu yüzden görüntü
+/// standart girdiden verilir, dil verisi de göreli yolla gösterilir.
 class CliOcrExtractor implements PageExtractor {
   final OcrConfig config;
 
@@ -84,9 +89,9 @@ class CliOcrExtractor implements PageExtractor {
   ) async* {
     final tmp = await Directory.systemTemp.createTemp('comparatorr_ocr_');
     try {
-      final prefix = '${tmp.path}${Platform.pathSeparator}page';
-      final args = ['-r', '${config.dpi}', ...range, '-png', filePath, prefix];
-      await _run(config.pdftoppmPath, args, 'Poppler (pdftoppm)');
+      final pdf = File(filePath).absolute.path;
+      final args = ['-r', '${config.dpi}', ...range, '-png', pdf, 'page'];
+      await _run(config.pdftoppmPath, args, 'Poppler (pdftoppm)', workingDirectory: tmp.path);
       yield* read(sortByPage(tmp.listSync().whereType<File>()));
     } finally {
       try {
@@ -107,36 +112,55 @@ class CliOcrExtractor implements PageExtractor {
       int.parse(RegExp(r'-(\d+)\.png$', caseSensitive: false).firstMatch(path)?[1] ?? '1');
 
   Future<PageText> _ocrImage(String imagePath, {required int pageNumber}) async {
-    final out = await _run(config.tesseractPath, [
-      imagePath,
-      'stdout',
-      '-l',
-      config.language,
-      '--psm',
-      '6',
-      'tsv',
-    ], 'Tesseract');
+    final exe = File(config.tesseractPath);
+    final home = exe.isAbsolute ? exe.parent.path : null;
+    final data = home != null && Directory([home, 'tessdata'].join(Platform.pathSeparator)).existsSync();
+    final out = await _run(
+      config.tesseractPath,
+      [
+        'stdin',
+        'stdout',
+        if (data) ...['--tessdata-dir', 'tessdata'],
+        '-l',
+        config.language,
+        '--psm',
+        '6',
+        'tsv',
+      ],
+      'Tesseract',
+      workingDirectory: data ? home : null,
+      input: File(imagePath),
+    );
     return parseTsv(out, pageNumber: pageNumber);
   }
 
   /// Çıktı her platformda UTF-8'dir; Windows'un sistem kod sayfasıyla
   /// çözülürse Türkçe harfler bozulur.
-  Future<String> _run(String executable, List<String> args, String tool) async {
-    final ProcessResult r;
+  Future<String> _run(
+    String executable,
+    List<String> args,
+    String tool, {
+    String? workingDirectory,
+    File? input,
+  }) async {
+    final Process p;
     try {
-      r = await Process.run(
-        executable,
-        args,
-        stdoutEncoding: const Utf8Codec(allowMalformed: true),
-        stderrEncoding: const Utf8Codec(allowMalformed: true),
-      );
+      p = await Process.start(executable, args, workingDirectory: workingDirectory);
     } on ProcessException {
       throw OcrException('$tool bulunamadı. Ayarlar ekranından yolunu gösterin.');
     }
-    if (r.exitCode != 0) {
-      throw OcrException('$tool hata verdi: ${'${r.stderr}'.trim().split('\n').first}');
+    const utf8 = Utf8Codec(allowMalformed: true);
+    final output = p.stdout.transform(utf8.decoder).join();
+    final errors = p.stderr.transform(utf8.decoder).join();
+    try {
+      if (input != null) await p.stdin.addStream(input.openRead());
+      await p.stdin.close();
+    } on IOException {
+      // Araç girdiyi bitirmeden kapandı; nedeni çıkış kodu ve hata satırında.
     }
-    return r.stdout as String;
+    final (out, err, code) = await (output, errors, p.exitCode).wait;
+    if (code != 0) throw OcrException('$tool hata verdi: ${err.trim().split('\n').first}');
+    return out;
   }
 
   /// Tesseract TSV çıktısını satırlara ve sayfa güven puanına çevirir.

@@ -698,6 +698,10 @@ class _ReviewList extends StatelessWidget {
                       'Okunan satır: ${e.source.rawLine?.trim() ?? ''}',
                       style: Type.small(color: ink.muted),
                     ),
+                    if (e.source.doubt case final String doubt) ...[
+                      const SizedBox(height: 5),
+                      Text(doubt, style: Type.small(color: ink.danger, weight: 600)),
+                    ],
                   ],
                 ),
               ),

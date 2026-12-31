@@ -125,8 +125,14 @@ class EntrySource {
   /// OCR'dan geldiyse 0..1 arası güven puanı. Metin katmanından geldiyse null.
   final double? ocrConfidence;
 
-  const EntrySource({this.page, this.rawLine, this.ocrConfidence});
+  /// Taranmış tutar bakiyeyle tutmuyorsa nedeni; aksi halde null.
+  final String? doubt;
 
-  /// OCR güveni düşükse kullanıcıya doğrulatılmalı.
-  bool get needsReview => ocrConfidence != null && ocrConfidence! < 0.85;
+  const EntrySource({this.page, this.rawLine, this.ocrConfidence, this.doubt});
+
+  /// OCR güveni düşükse ya da tutar bakiyeyle tutmuyorsa doğrulatılmalı.
+  bool get needsReview => doubt != null || (ocrConfidence != null && ocrConfidence! < 0.85);
+
+  EntrySource withDoubt(String doubt) =>
+      EntrySource(page: page, rawLine: rawLine, ocrConfidence: ocrConfidence, doubt: doubt);
 }

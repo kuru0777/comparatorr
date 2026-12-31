@@ -32,6 +32,7 @@ export 'parsing/balance_parser.dart';
 export 'parsing/columnar_parser.dart';
 export 'parsing/delimited_parser.dart';
 export 'parsing/normalizers.dart';
+export 'parsing/ocr_check.dart';
 export 'parsing/statement_parser.dart';
 export 'parsing/templates.dart';
 export 'parsing/turkish.dart';

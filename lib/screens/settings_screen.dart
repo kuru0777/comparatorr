@@ -82,8 +82,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   _Section(
                     title: 'Taranmış belgeler',
                     text:
-                        'Resim olarak gelen sayfalar için iki ücretsiz araç gerekir. '
-                        'Kurulum adımları Yardım sayfasında. Metni seçilebilen PDF\'ler bunlarsız okunur.',
+                        'Resim olarak gelen sayfaları okuyan iki araç uygulamayla birlikte kurulur. '
+                        'Metni seçilebilen PDF\'ler bunlarsız okunur.',
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -110,6 +110,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                   version: snap.data?.$1,
                                   loading: !snap.hasData,
                                   path: _s.tesseractPath,
+                                  bundled: AppSettings.isBundled(_s.ocrTools.tesseractPath),
                                   onPick: () => _pickTool('tesseract.exe', (s, p) => s.tesseractPath = p),
                                 ),
                                 _ToolRow(
@@ -117,6 +118,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                   version: snap.data?.$2,
                                   loading: !snap.hasData,
                                   path: _s.pdftoppmPath,
+                                  bundled: AppSettings.isBundled(_s.ocrTools.pdftoppmPath),
                                   onPick: () => _pickTool('pdftoppm.exe', (s, p) => s.pdftoppmPath = p),
                                 ),
                               ],
@@ -202,12 +204,14 @@ class _ToolRow extends StatelessWidget {
   final String? version;
   final bool loading;
   final String path;
+  final bool bundled;
   final VoidCallback onPick;
   const _ToolRow({
     required this.name,
     required this.version,
     required this.loading,
     required this.path,
+    required this.bundled,
     required this.onPick,
   });
 
@@ -236,7 +240,7 @@ class _ToolRow extends StatelessWidget {
                   loading
                       ? 'Denetleniyor'
                       : found
-                      ? version!
+                      ? (bundled ? 'Uygulamayla geldi, $version' : version!)
                       : path.isEmpty
                       ? 'Bu bilgisayarda bulunamadı'
                       : 'Gösterilen dosya çalışmadı: $path',
@@ -246,8 +250,11 @@ class _ToolRow extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(width: 12),
-          InkButton('Yerini göster', icon: Ph.folder, onPressed: onPick),
+          // Birlikte gelen kopya çalışıyorsa yapacak bir şey yok.
+          if (!(found && bundled)) ...[
+            const SizedBox(width: 12),
+            InkButton('Yerini göster', icon: Ph.folder, onPressed: onPick),
+          ],
         ],
       ),
     );

@@ -1,0 +1,25 @@
+comparatorr ile birlikte kurulan araçlar
+========================================
+
+comparatorr bu araçları ayrı programlar olarak çalıştırır, koduna katmaz.
+Dosyalar değiştirilmeden, üreticilerinin yayımladığı Windows paketlerinden
+alınmıştır. Paketleri hazırlayan betik: tool/ocr_tools.py
+https://github.com/kuru0777/comparatorr
+
+Tesseract OCR 5.5.3 (Tesseract-OCR klasörü)
+  Lisans:       Apache License 2.0, Tesseract-Apache-2.0.txt
+  Paket, kaynak: https://github.com/tesseract-ocr/tesseract/releases/tag/5.5.3
+  Dil verisi:   https://github.com/tesseract-ocr/tessdata_fast, Apache License 2.0
+  Yanındaki kütüphaneler (Leptonica, libtiff, libpng, libarchive, curl,
+  GCC çalışma zamanı ve diğerleri) MSYS2 paketleridir. Lisansları ve
+  kaynak kodları: https://packages.msys2.org
+
+Poppler 26.09.0 (poppler klasörü)
+  Lisans:       GNU General Public License 3, Poppler-GPL-3.txt
+  Kaynak kod:   https://poppler.freedesktop.org/poppler-26.09.0.tar.xz
+  Paket:        https://github.com/oschwartz10612/poppler-windows/releases/tag/v26.09.0-0
+  Yanındaki kütüphaneler (FreeType, libtiff, OpenJPEG, Little CMS, curl,
+  OpenSSL, ICU ve diğerleri) conda-forge paketleridir. Lisansları ve
+  kaynak kodları: https://conda-forge.org/packages
+
+Bu programların hiçbiri için garanti verilmez. Ayrıntı lisans metinlerindedir.
