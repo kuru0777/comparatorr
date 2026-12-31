@@ -9,7 +9,8 @@ uygulaması. Belgeler bilgisayarından çıkmaz.
 
 ## Kurulum
 
-[Kurulum dosyasını indir](https://github.com/kuru0777/comparatorr/releases/latest/download/comparator.exe) ve çalıştır.
+[Sürümler sayfasındaki](https://github.com/kuru0777/comparatorr/releases) en üstteki sürümden `comparator.exe`
+dosyasını indir ve çalıştır.
 Windows 10 ya da 11, 64 bit. Yönetici parolası yoksa "yalnızca benim için kur" seçilebilir. Kurulum dosyası dijital
 imzalı olmadığı için Windows "bilinmeyen yayımcı" uyarısı verebilir.
 
